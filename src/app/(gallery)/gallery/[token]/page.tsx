@@ -17,6 +17,13 @@ import type { Metadata } from 'next'
 // within seconds in practice (not 60s).
 export const revalidate = 60
 
+// No galleries are built ahead of time: each one is rendered on its first
+// visit and then served from the cache (ISR). Without this, a route with a
+// [token] parameter is rendered fresh on every request.
+export async function generateStaticParams() {
+  return []
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   // Same unguarded-Supabase-chain risk as the page body below: if this
   // throws, Next.js fails the whole route, not just the metadata — a
@@ -143,26 +150,21 @@ async function buildGalleryMetadata(params: Promise<{ token: string }>): Promise
   }
 }
 
+/**
+ * The page is cached, so a database hiccup must never be stored as "gallery
+ * not found" or as an empty gallery. Real query failures throw instead: on a
+ * cache refresh Next.js keeps serving the last good version, and on a first
+ * visit error.tsx shows a retry screen that is not cached. A plain miss
+ * (no rows, or an address that is not a UUID) is not an error.
+ */
+function failOnQueryError(error: { code?: string; message: string } | null) {
+  // PGRST116: no rows. 22P02: the address is not a UUID, so it can't match a token column.
+  if (error && error.code !== 'PGRST116' && error.code !== '22P02') throw new Error(`[gallery] query failed: ${error.message}`)
+}
+
 export default async function PublicGalleryPage({ params }: { params: Promise<{ token: string }> }) {
-  // The body below makes a long chain of sequential, unguarded Supabase calls.
-  // A single transient failure anywhere in that chain (Supabase has had brief
-  // instability before) throws and crashes the whole page with a generic
-  // Next.js error screen. Catch it here and show something a client can
-  // actually act on instead.
-  try {
-    return await renderPublicGalleryPage(params)
-  } catch (err) {
-    console.error('[gallery/[token]] page render failed:', err)
-    return (
-      <div style={{ minHeight: '100vh', background: '#F8F7F4', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 24px', textAlign: 'center' }}>
-        <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#F0EEE9', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-          <Images style={{ width: 28, height: 28, color: '#9A9590' }} />
-        </div>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 8, color: '#111110', letterSpacing: '-0.02em' }}>Galerie konnte nicht geladen werden</h2>
-        <p style={{ color: '#7A7670', fontSize: '0.875rem', maxWidth: 360 }}>Bitte lade die Seite in ein paar Sekunden neu. Falls es weiterhin nicht klappt, kontaktiere deinen Fotografen.</p>
-      </div>
-    )
-  }
+  // Errors are handled by error.tsx next to this page (see failOnQueryError)
+  return renderPublicGalleryPage(params)
 }
 
 async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
@@ -170,18 +172,21 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   const supabase = createServiceClient()
 
   // Support both custom slugs and raw client_token UUIDs
-  let { data: project } = await supabase
+  const bySlug = await supabase
     .from('projects')
     .select('id, title, photographer_id, shoot_date, location, photographer:photographers(studio_name, full_name, logo_url), client:clients(full_name, email)')
     .eq('custom_slug', token)
     .single()
+  failOnQueryError(bySlug.error)
+  let project = bySlug.data
 
   if (!project) {
-    const { data: byToken } = await supabase
+    const { data: byToken, error: byTokenErr } = await supabase
       .from('projects')
       .select('id, title, photographer_id, shoot_date, location, photographer:photographers(studio_name, full_name, logo_url), client:clients(full_name, email)')
       .eq('client_token', token)
       .single()
+    failOnQueryError(byTokenErr)
     project = byToken
   }
 
@@ -189,18 +194,20 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   let directGalleryId: string | null = null
   let directPhotographerId: string | null = null
   if (!project) {
-    const { data: gBySlug } = await supabase
+    const { data: gBySlug, error: gBySlugErr } = await supabase
       .from('galleries')
       .select('id, photographer_id')
       .eq('custom_slug', token)
       .single()
+    failOnQueryError(gBySlugErr)
     if (gBySlug) { directGalleryId = gBySlug.id; directPhotographerId = gBySlug.photographer_id }
     if (!directGalleryId) {
-      const { data: gByToken } = await supabase
+      const { data: gByToken, error: gByTokenErr } = await supabase
         .from('galleries')
         .select('id, photographer_id')
         .eq('share_token', token)
         .single()
+      failOnQueryError(gByTokenErr)
       if (gByToken) { directGalleryId = gByToken.id; directPhotographerId = gByToken.photographer_id }
     }
     if (!directGalleryId) notFound()
@@ -236,11 +243,12 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   let gallery: GalleryRow | null = null
 
   if (project) {
-    const { data: allGalleries } = await supabase
+    const { data: allGalleries, error: allGalleriesErr } = await supabase
       .from('galleries')
       .select(gallerySelectCols)
       .eq('project_id', project.id)
       .order('created_at', { ascending: false })
+    failOnQueryError(allGalleriesErr)
 
     if (allGalleries && allGalleries.length > 0) {
       const sorted = [
@@ -257,11 +265,12 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
       if (!gallery) gallery = allGalleries[0] as GalleryRow
     }
   } else {
-    const { data: g } = await supabase
+    const { data: g, error: gErr } = await supabase
       .from('galleries')
       .select(gallerySelectCols)
       .eq('id', directGalleryId!)
       .single()
+    failOnQueryError(gErr)
     gallery = g as GalleryRow | null
   }
 
@@ -339,12 +348,13 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     // Fallback: select without is_private column
     rawPhotos = []
     for (let from = 0; ; from += PG) {
-      const { data: page } = await supabase
+      const { data: page, error: fallbackErr } = await supabase
         .from('photos')
         .select('id, storage_url, thumbnail_url, filename, is_favorite, display_order, section_id')
         .eq('gallery_id', gallery.id)
         .order('display_order', { ascending: true })
         .range(from, from + PG - 1)
+      failOnQueryError(fallbackErr)
       if (!page || page.length === 0) break
       rawPhotos.push(...page.map(p => ({ ...p, is_private: false })))
       if (page.length < PG) break

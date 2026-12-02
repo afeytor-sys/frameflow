@@ -2,6 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
+  // Public client galleries need no login. Skipping the session refresh here
+  // keeps Set-Cookie off their responses, so the CDN can cache them.
+  if (request.nextUrl.pathname.startsWith('/gallery/')) return NextResponse.next()
+
   let supabaseResponse = NextResponse.next({
     request,
   })

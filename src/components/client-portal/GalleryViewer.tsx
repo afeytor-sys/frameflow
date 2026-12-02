@@ -543,6 +543,35 @@ export default function GalleryViewer({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const supabase = useMemo(() => createClient(), [])
 
+  // The page itself can come from the CDN cache (up to a minute old), so the
+  // marks clients change here are re-read when the gallery opens: favorites
+  // and tags are never shown stale after a reload, and a photo just marked
+  // private disappears for guests straight away.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const fresh = new Map<string, { is_favorite: boolean | null; tag: PhotoTag; is_private: boolean | null }>()
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('photos')
+          .select('id, is_favorite, tag, is_private')
+          .eq('gallery_id', galleryId)
+          .range(from, from + 999)
+        if (error || !data) return
+        for (const r of data) fresh.set(r.id, r)
+        if (data.length < 1000) break
+      }
+      if (cancelled || fresh.size === 0) return
+      setPhotos(prev => prev
+        .filter(p => canMarkPrivate || !fresh.get(p.id)?.is_private)
+        .map(p => {
+          const f = fresh.get(p.id)
+          return f ? { ...p, is_favorite: !!f.is_favorite, tag: f.tag ?? null, is_private: !!f.is_private } : p
+        }))
+    })()
+    return () => { cancelled = true }
+  }, [galleryId, canMarkPrivate, supabase])
+
   // ── Track gallery view on mount ──────────────────────────────────
   useEffect(() => {
     // Increment view count (fire & forget)
