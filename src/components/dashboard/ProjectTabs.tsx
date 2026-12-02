@@ -12,7 +12,8 @@ import QuestionnaireTab from './QuestionnaireTab'
 import InternalNotesTab from './InternalNotesTab'
 import EmailTab from './EmailTab'
 import type { Contract, Plan } from '@/types/database'
-import { GALLERY_THEMES } from '@/lib/galleryThemes'
+import { DEFAULT_GALLERY_STYLE } from '@/lib/galleryThemes'
+import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
 import UpgradeModal from './UpgradeModal'
 import toast from 'react-hot-toast'
@@ -120,7 +121,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
   const [createForm, setCreateForm] = useState({
     title: '',
     password: '',
-    theme: 'classic-white',
+    theme: DEFAULT_GALLERY_STYLE.key,
     download_enabled: true,
     comments_enabled: true,
     tags_enabled: true,
@@ -163,7 +164,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
   const planLimits = usePlanLimits()
 
   const openCreateModal = () => {
-    setCreateForm({ title: '', password: '', theme: 'classic-white', download_enabled: true, comments_enabled: true, tags_enabled: true })
+    setCreateForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, download_enabled: true, comments_enabled: true, tags_enabled: true })
     setSets([])
     setNewSetName('')
     setShowCreateModal(true)
@@ -286,7 +287,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
           comments_enabled: createForm.comments_enabled,
           view_count: 0,
           download_count: 0,
-          design_theme: createForm.theme,
+          style: createForm.theme,
           tags_enabled: createForm.tags_enabled ? ['green', 'yellow', 'red'] : [],
           password: createForm.password || undefined,
           sets,
@@ -769,35 +770,9 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
               {/* Design / Theme */}
               <div>
                 <label className="block text-[11.5px] font-bold uppercase tracking-[0.08em] mb-2" style={{ color: 'var(--text-muted)' }}>
-                  <Sparkles className="w-3 h-3 inline mr-1" />Layout / Design
+                  <Sparkles className="w-3 h-3 inline mr-1" />Stil
                 </label>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                  {GALLERY_THEMES.map(theme => (
-                    <button key={theme.key} onClick={() => setCreateForm(f => ({ ...f, theme: theme.key }))}
-                      className="relative rounded-xl overflow-hidden text-left transition-all"
-                      style={{
-                        border: createForm.theme === theme.key ? '2px solid var(--accent)' : '2px solid var(--border-color)',
-                        boxShadow: createForm.theme === theme.key ? '0 0 0 3px rgba(196,164,124,0.2)' : 'none',
-                      }}>
-                      <div className="h-10 flex flex-col justify-between p-1.5" style={{ background: theme.bg }}>
-                        <div className="flex gap-0.5">
-                          {[1,2,3].map(i => (
-                            <div key={i} className="flex-1 rounded-sm" style={{ height: '12px', background: theme.surface, border: `1px solid ${theme.border}` }} />
-                          ))}
-                        </div>
-                        <div className="h-0.5 rounded-full w-1/2" style={{ background: theme.accent, opacity: 0.7 }} />
-                      </div>
-                      <div className="px-1.5 py-1" style={{ background: theme.bg, borderTop: `1px solid ${theme.border}` }}>
-                        <p className="text-[9px] font-semibold truncate" style={{ color: theme.text }}>{theme.name}</p>
-                      </div>
-                      {createForm.theme === theme.key && (
-                        <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-                          <Check className="w-2 h-2 text-white" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <GalleryStylePicker compact value={createForm.theme} onChange={key => setCreateForm(f => ({ ...f, theme: key }))} />
               </div>
             </div>
 

@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { getGalleryStyle, galleryStyleColumns } from '@/lib/galleryThemes'
 
 export async function POST(request: NextRequest) {
   // 1. Auth check
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
       view_count = 0,
       download_count = 0,
       design_theme = 'classic-white',
+      style,
       tags_enabled = ['green', 'yellow', 'red'],
       password,
       sets = [],
@@ -56,6 +58,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // A style key sets colours, fonts, cover layout and spacing together.
+    // Older clients only send design_theme.
+    const preset = typeof style === 'string' ? getGalleryStyle(style) : undefined
+    const design = preset ? galleryStyleColumns(preset) : { design_theme }
+
     // 3. Insert gallery using service role (bypasses RLS)
     const service = createServiceClient()
     const { data: gallery, error: galleryError } = await service
@@ -70,7 +77,7 @@ export async function POST(request: NextRequest) {
         comments_enabled,
         view_count,
         download_count,
-        design_theme,
+        ...design,
         tags_enabled,
         ...(password ? { password } : {}),
       })

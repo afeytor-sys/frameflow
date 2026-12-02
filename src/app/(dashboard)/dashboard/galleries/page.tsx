@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { Images, Plus, Download, Share2, X, Check, Lock, Sparkles, GripHorizontal, Trash2, ImageIcon } from 'lucide-react'
 import { getPhotoUrl } from '@/lib/utils'
-import { GALLERY_THEMES } from '@/lib/galleryThemes'
+import { DEFAULT_GALLERY_STYLE } from '@/lib/galleryThemes'
+import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import toast from 'react-hot-toast'
 import { useLocale } from '@/hooks/useLocale'
 import GalleryShareModal from '@/components/dashboard/GalleryShareModal'
@@ -86,7 +87,7 @@ const T = {
     downloadEnabled: 'Allow download',
     commentsEnabled: 'Allow comments',
     tagsEnabled: 'Tag selection',
-    layout: 'Layout / Design',
+    layout: 'Style',
     cancel: 'Cancel',
     createGallery: 'Create gallery',
     errorTitle: 'Please enter a title',
@@ -129,7 +130,7 @@ const T = {
     downloadEnabled: 'Download erlauben',
     commentsEnabled: 'Kommentare erlauben',
     tagsEnabled: 'Tag Auswahl',
-    layout: 'Layout / Design',
+    layout: 'Stil',
     cancel: 'Abbrechen',
     createGallery: 'Galerie erstellen',
     errorTitle: 'Bitte einen Titel eingeben',
@@ -166,7 +167,7 @@ export default function GalleriesPage() {
   const [form, setForm] = useState({
     title: '',
     password: '',
-    theme: 'classic-white',
+    theme: DEFAULT_GALLERY_STYLE.key,
     project_id: '',
     download_enabled: true,
     comments_enabled: true,
@@ -257,7 +258,7 @@ export default function GalleriesPage() {
   }, [])
 
   const openModal = () => {
-    setForm({ title: '', password: '', theme: 'classic-white', project_id: '', download_enabled: true, comments_enabled: true, tags_enabled: true })
+    setForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, project_id: '', download_enabled: true, comments_enabled: true, tags_enabled: true })
     setSets([])
     setNewSetName('')
     setShowModal(true)
@@ -329,7 +330,7 @@ export default function GalleriesPage() {
           comments_enabled: form.comments_enabled,
           view_count: 0,
           download_count: 0,
-          design_theme: form.theme,
+          style: form.theme,
           tags_enabled: form.tags_enabled ? ['green', 'yellow', 'red'] : [],
           password: form.password || undefined,
           sets,
@@ -764,28 +765,7 @@ export default function GalleriesPage() {
                 <label className="block text-[11.5px] font-bold uppercase tracking-[0.08em] mb-2" style={{ color: 'var(--text-muted)' }}>
                   <Sparkles className="w-3 h-3 inline mr-1" />{t.layout}
                 </label>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                  {GALLERY_THEMES.map(theme => (
-                    <button key={theme.key} onClick={() => setForm(f => ({ ...f, theme: theme.key }))}
-                      className="relative rounded-xl overflow-hidden text-left transition-all"
-                      style={{ border: form.theme === theme.key ? '2px solid var(--accent)' : '2px solid var(--border-color)', boxShadow: form.theme === theme.key ? '0 0 0 3px rgba(196,164,124,0.2)' : 'none' }}>
-                      <div className="h-10 flex flex-col justify-between p-1.5" style={{ background: theme.bg }}>
-                        <div className="flex gap-0.5">
-                          {[1,2,3].map(i => <div key={i} className="flex-1 rounded-sm" style={{ height: '12px', background: theme.surface, border: `1px solid ${theme.border}` }} />)}
-                        </div>
-                        <div className="h-0.5 rounded-full w-1/2" style={{ background: theme.accent, opacity: 0.7 }} />
-                      </div>
-                      <div className="px-1.5 py-1" style={{ background: theme.bg, borderTop: `1px solid ${theme.border}` }}>
-                        <p className="text-[9px] font-semibold truncate" style={{ color: theme.text }}>{theme.name}</p>
-                      </div>
-                      {form.theme === theme.key && (
-                        <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-                          <Check className="w-2 h-2 text-white" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <GalleryStylePicker compact value={form.theme} onChange={key => setForm(f => ({ ...f, theme: key }))} />
               </div>
             </div>
 

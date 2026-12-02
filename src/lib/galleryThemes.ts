@@ -370,25 +370,65 @@ export function getTypographyPreset(key: string | null | undefined): TypographyP
 // ── Hero Styles ───────────────────────────────────────────────────────────────
 
 export const HERO_STYLES = [
-  { key: 'cinematic', label: 'Cinematic',  description: 'Fullscreen, Titel unten links' },
-  { key: 'classic',   label: 'Classic',    description: 'Bild + Titelblock darunter' },
-  { key: 'minimal',   label: 'Minimal',    description: 'Nur Titel, kein Bild-Header' },
-  { key: 'editorial', label: 'Split',      description: 'Bild links, Titel rechts' },
-  { key: 'frame',     label: 'Frame',      description: 'Eingerahmtes Bild mit Titel' },
-  { key: 'journal',   label: 'Journal',    description: 'Kleines Bild, große Typografie' },
-  { key: 'luxury',    label: 'Luxury',     description: 'Cinematic ultra-refined' },
+  { key: 'cinematic', label: 'Vollbild',     description: 'Bild über die ganze Seite, Titel unten links' },
+  { key: 'classic',   label: 'Klassisch',    description: 'Bild oben, Titel darunter' },
+  { key: 'minimal',   label: 'Nur Titel',    description: 'Kein Titelbild, nur der Titel' },
+  { key: 'editorial', label: 'Geteilt',      description: 'Bild links, Titel rechts' },
+  { key: 'frame',     label: 'Rahmen',       description: 'Vollbild mit feinem Rahmen, Titel mittig' },
+  { key: 'journal',   label: 'Journal',      description: 'Kleines Bild, große Schrift' },
+  { key: 'luxury',    label: 'Elegant',      description: 'Vollbild, Titel zentriert unten' },
 ] as const
 export type HeroStyle = typeof HERO_STYLES[number]['key']
 
 // ── Spacing Densities ─────────────────────────────────────────────────────────
 
 export const SPACING_DENSITIES = [
-  { key: 'compact',  label: 'Compact',  hint: 'Engere Abstände', gap: 3 },
-  { key: 'balanced', label: 'Balanced', hint: 'Standard',         gap: 6 },
-  { key: 'airy',     label: 'Airy',     hint: 'Mehr Luft',        gap: 16 },
+  { key: 'compact',  label: 'Kompakt',     hint: 'Engere Abstände', gap: 3 },
+  { key: 'balanced', label: 'Ausgewogen',  hint: 'Standard',        gap: 6 },
+  { key: 'airy',     label: 'Luftig',      hint: 'Mehr Raum',       gap: 16 },
 ] as const
 export type SpacingDensity = typeof SPACING_DENSITIES[number]['key']
 
 export function getSpacingGap(density: SpacingDensity | string | null | undefined): number {
   return SPACING_DENSITIES.find(d => d.key === density)?.gap ?? 6
+}
+
+// ── Complete styles ───────────────────────────────────────────────────────────
+// One click sets colours, typography, cover layout and spacing together.
+// Photographers pick one of these; the individual controls stay available
+// under "Feinabstimmung" for fine-tuning.
+
+export interface GalleryStyle {
+  key: string
+  name: string
+  description: string
+  theme: string          // GALLERY_THEMES key  → galleries.design_theme
+  typography: string     // TYPOGRAPHY_PRESETS key → galleries.typography_preset
+  hero: HeroStyle        // → galleries.hero_style
+  spacing: SpacingDensity // → galleries.spacing_density
+}
+
+export const GALLERY_STYLES: GalleryStyle[] = [
+  { key: 'klassisch',  name: 'Klassisch',  description: 'Hell, zeitlos, Titel über dem Bild',    theme: 'classic-white',  typography: 'editorial-serif',   hero: 'cinematic', spacing: 'balanced' },
+  { key: 'mitternacht', name: 'Mitternacht', description: 'Dunkel und elegant, wie im Kino',        theme: 'midnight-black', typography: 'timeless-luxury',   hero: 'luxury',    spacing: 'airy' },
+  { key: 'romantisch', name: 'Romantisch', description: 'Warm, weich, eingerahmtes Titelbild',    theme: 'warm-ivory',     typography: 'soft-romantic',     hero: 'frame',     spacing: 'airy' },
+  { key: 'magazin',    name: 'Magazin',    description: 'Großer Titel, kleines Bild, viel Ruhe',  theme: 'editorial',      typography: 'fashion-magazine',  hero: 'journal',   spacing: 'balanced' },
+  { key: 'modern',     name: 'Modern',     description: 'Klar und reduziert, Bild und Titel nebeneinander', theme: 'monochrome', typography: 'modern-minimal', hero: 'editorial', spacing: 'compact' },
+  { key: 'natur',      name: 'Natur',      description: 'Erdige Töne, ruhig und authentisch',     theme: 'sand',           typography: 'documentary',       hero: 'classic',   spacing: 'balanced' },
+]
+
+export const DEFAULT_GALLERY_STYLE = GALLERY_STYLES[0]
+
+export function getGalleryStyle(key: string | null | undefined): GalleryStyle | undefined {
+  return GALLERY_STYLES.find(s => s.key === key)
+}
+
+/** The style whose four settings match exactly, or undefined for a custom combination. */
+export function matchGalleryStyle(v: { theme: string; typography: string; hero: string; spacing: string }): GalleryStyle | undefined {
+  return GALLERY_STYLES.find(s => s.theme === v.theme && s.typography === v.typography && s.hero === v.hero && s.spacing === v.spacing)
+}
+
+/** The four gallery columns a style sets. */
+export function galleryStyleColumns(s: GalleryStyle) {
+  return { design_theme: s.theme, typography_preset: s.typography, hero_style: s.hero, spacing_density: s.spacing }
 }

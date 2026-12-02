@@ -25,7 +25,9 @@ import { Images, Settings, Share2, Trash2, Heart, GripVertical, Lock, Plus, Pale
 import { getPhotoUrl } from '@/lib/utils'
 import GalleryShareModal from './GalleryShareModal'
 import { cn } from '@/lib/utils'
-import { GALLERY_THEMES, TYPOGRAPHY_PRESETS, SPACING_DENSITIES, getTheme, getTypographyPreset } from '@/lib/galleryThemes'
+import { GALLERY_THEMES, TYPOGRAPHY_PRESETS, SPACING_DENSITIES, GALLERY_STYLES, DEFAULT_GALLERY_STYLE, getGalleryStyle, getTheme, getTypographyPreset, matchGalleryStyle, type GalleryStyle } from '@/lib/galleryThemes'
+import GalleryStylePreview from '@/components/dashboard/gallery/GalleryStylePreview'
+import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import toast from 'react-hot-toast'
 
 // Creative set name suggestions
@@ -240,7 +242,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
   // Gallery creation modal
   const [showCreateModal, setShowCreateModal] = useState(false)
-  const [createTheme, setCreateTheme] = useState('classic-white')
+  const [createStyle, setCreateStyle] = useState(DEFAULT_GALLERY_STYLE.key)
   const [creating, setCreating] = useState(false)
   // Shift-click selection
   const lastSelectedRef = useRef<string | null>(null)
@@ -298,6 +300,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [heroStyle, setHeroStyle] = useState(gallery?.hero_style || 'cinematic')
   const [spacingDensity, setSpacingDensity] = useState(gallery?.spacing_density || 'balanced')
   const [typographyPreset, setTypographyPreset] = useState(gallery?.typography_preset || 'editorial-serif')
+  const [showFineTune, setShowFineTune] = useState(false)
   // Tags enabled: default all enabled if not set
   const defaultTags = gallery?.tags_enabled ?? ['green', 'yellow', 'red']
   const [enabledTags, setEnabledTags] = useState<string[]>(defaultTags)
@@ -578,14 +581,18 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
           comments_enabled: true,
           view_count: 0,
           download_count: 0,
-          design_theme: createTheme,
+          style: createStyle,
           tags_enabled: ['green', 'yellow', 'red'],
         }),
       })
       const json = await res.json()
       if (!res.ok) { toast.error(json.error || 'Fehler beim Erstellen'); setCreating(false); return }
       setGallery(json.gallery)
-      setSelectedTheme(createTheme)
+      const created = getGalleryStyle(createStyle) ?? DEFAULT_GALLERY_STYLE
+      setSelectedTheme(created.theme)
+      setTypographyPreset(created.typography)
+      setHeroStyle(created.hero)
+      setSpacingDensity(created.spacing)
       setShowCreateModal(false)
       setShowUploader(true)
       toast.success('Galerie erstellt!')
@@ -832,47 +839,18 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
             <div className="w-full max-w-lg rounded-2xl overflow-hidden" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
               <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
                 <div>
-                  <h2 className="font-black text-[17px]" style={{ letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>New gallery</h2>
-                  <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-muted)' }}>Choose a design template</p>
+                  <h2 className="font-black text-[17px]" style={{ letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Neue Galerie</h2>
+                  <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-muted)' }}>Wähle einen Stil. Du kannst ihn später jederzeit ändern.</p>
                 </div>
                 <button onClick={() => setShowCreateModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ color: 'var(--text-muted)' }} onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {GALLERY_THEMES.map(theme => (
-                    <button
-                      key={theme.key}
-                      onClick={() => setCreateTheme(theme.key)}
-                      className="relative rounded-xl overflow-hidden text-left transition-all"
-                      style={{
-                        border: createTheme === theme.key ? '2px solid var(--accent)' : '2px solid var(--border-color)',
-                        boxShadow: createTheme === theme.key ? '0 0 0 3px rgba(196,164,124,0.2)' : 'none',
-                      }}
-                    >
-                      <div className="h-14 flex flex-col justify-between p-2" style={{ background: theme.bg }}>
-                        <div className="flex gap-1">
-                          {[1,2,3].map(i => (
-                            <div key={i} className="flex-1 rounded" style={{ height: '18px', background: theme.surface, border: `1px solid ${theme.border}` }} />
-                          ))}
-                        </div>
-                        <div className="h-1 rounded-full w-1/2" style={{ background: theme.accent, opacity: 0.7 }} />
-                      </div>
-                      <div className="px-2 py-1.5" style={{ background: theme.bg, borderTop: `1px solid ${theme.border}` }}>
-                        <p className="text-[11px] font-semibold truncate" style={{ color: theme.text }}>{theme.moodName}</p>
-                      </div>
-                      {createTheme === theme.key && (
-                        <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-                          <Check className="w-2.5 h-2.5 text-white" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <GalleryStylePicker value={createStyle} onChange={setCreateStyle} />
               </div>
               <div className="flex gap-3 px-6 py-4" style={{ borderTop: '1px solid var(--border-color)' }}>
-                <button onClick={() => setShowCreateModal(false)} className="btn-secondary flex-1">Cancel</button>
+                <button onClick={() => setShowCreateModal(false)} className="btn-secondary flex-1">Abbrechen</button>
                 <button
                   onClick={createGallery}
                   disabled={creating}
@@ -1198,7 +1176,9 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                 style={{
                   background: activeSettingsTab === key ? 'var(--bg-surface)' : 'transparent',
                   color: activeSettingsTab === key ? 'var(--text-primary)' : 'var(--text-muted)',
-                  boxShadow: activeSettingsTab === key ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  fontWeight: activeSettingsTab === key ? 700 : 500,
+                  // Gold outline so the active tab reads as selected in light and dark mode
+                  boxShadow: activeSettingsTab === key ? 'inset 0 0 0 1px var(--accent), 0 1px 3px rgba(0,0,0,0.08)' : 'none',
                 }}
               >
                 <Icon className="w-3.5 h-3.5" />{label}
@@ -1313,175 +1293,109 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
           {activeSettingsTab === 'design' && (
             <div className="space-y-5">
 
-              {/* ── LIVE PREVIEW — side-by-side desktop + mobile ── */}
+              {/* ── STIL — complete looks with the gallery's own photos ── */}
               {(() => {
-                const previewCover = photos.find(p => p.id === gallery?.cover_photo_id)
-                const coverSrc = previewCover ? getPhotoUrl(previewCover.storage_url, 600, 75, 'cover') : null
-                const galleryLabel = gallery?.title || 'Galerie-Titel'
-                const showImg = !!coverSrc && heroStyle !== 'minimal'
-                const isFullscreen = ['cinematic', 'frame', 'luxury'].includes(heroStyle)
-                const isSplit = heroStyle === 'editorial'
-                const isJournal = heroStyle === 'journal'
-                const isClassic = heroStyle === 'classic'
-                const isMinimal = heroStyle === 'minimal'
-
-                // Desktop hero content
-                const DesktopHero = () => {
-                  if (isSplit && showImg) return (
-                    <div className="absolute inset-0 grid grid-cols-2">
-                      <img src={coverSrc!} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${focalX}% ${focalY}%` }} />
-                      <div style={{ background: currentTheme.bg, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10% 8% 12%' }}>
-                        <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.58rem', letterSpacing: currentTypo.titleTracking, lineHeight: 1.2 }}>{galleryLabel}</p>
-                      </div>
-                    </div>
-                  )
-                  if (isJournal) return (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ background: currentTheme.bg, padding: '8% 10%', gap: 6 }}>
-                      {showImg && <div style={{ width: '52%', aspectRatio: '3/2', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' }}><img src={coverSrc!} alt="" className="w-full h-full object-cover" style={{ objectPosition: `${focalX}% ${focalY}%` }} /></div>}
-                      <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.62rem', letterSpacing: currentTypo.titleTracking, textAlign: 'center', marginTop: showImg ? 4 : 0 }}>{galleryLabel}</p>
-                      <div style={{ width: 20, height: 1, background: currentTheme.accent, opacity: 0.4 }} />
-                    </div>
-                  )
-                  if (isClassic) return (
-                    <>
-                      {showImg && <img src={coverSrc!} alt="" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '64%', width: '100%', objectFit: 'cover', objectPosition: `${focalX}% ${focalY}%` }} />}
-                      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '36%', background: currentTheme.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderTop: `1px solid ${currentTheme.border}` }}>
-                        <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.52rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                      </div>
-                    </>
-                  )
-                  if (isMinimal) return (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5" style={{ background: currentTheme.bg }}>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', border: `1px solid ${currentTheme.border}`, opacity: 0.5 }} />
-                      <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.6rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                    </div>
-                  )
-                  // cinematic / frame / luxury — fullscreen image
-                  return (
-                    <>
-                      {showImg && <img src={coverSrc!} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: `${focalX}% ${focalY}%` }} />}
-                      {heroStyle === 'frame'
-                        ? <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.52) 100%)' }} />
-                        : <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, transparent 28%, rgba(0,0,0,0.55) 100%)' }} />
-                      }
-                      {heroStyle === 'frame' && <div style={{ position: 'absolute', inset: '5%', border: '1px solid rgba(255,255,255,0.18)', pointerEvents: 'none' }} />}
-                      {heroStyle === 'frame' ? (
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 10%', gap: 2 }}>
-                          <p style={{ color: 'rgba(255,255,255,0.93)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.56rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                        </div>
-                      ) : heroStyle === 'luxury' ? (
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', padding: '0 10% 12%', textAlign: 'center', gap: 3 }}>
-                          <p style={{ color: 'rgba(255,255,255,0.9)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.56rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                          <div style={{ display: 'flex', gap: 3, alignItems: 'center', marginTop: 2 }}>
-                            <div style={{ width: 8, height: 0.5, background: 'rgba(255,255,255,0.22)' }} />
-                            <div style={{ width: 2, height: 2, borderRadius: '50%', background: 'rgba(255,255,255,0.22)' }} />
-                            <div style={{ width: 8, height: 0.5, background: 'rgba(255,255,255,0.22)' }} />
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '10px 12px' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.9)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.56rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                        </div>
-                      )}
-                      <div style={{ position: 'absolute', top: 7, right: 7, background: 'rgba(0,0,0,0.42)', backdropFilter: 'blur(4px)', borderRadius: 5, padding: '1.5px 6px' }}>
-                        <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.52rem', fontWeight: 500, letterSpacing: '0.08em' }}>{currentTheme.moodName}</p>
-                      </div>
-                    </>
-                  )
+                const coverPhoto = photos.find(p => p.id === gallery?.cover_photo_id) ?? photos[0] ?? null
+                const coverLarge = coverPhoto ? getPhotoUrl(coverPhoto.storage_url, 900, 75, 'cover') : null
+                const coverSmall = coverPhoto ? getPhotoUrl(coverPhoto.storage_url, 420, 70, 'cover') : null
+                const others = photos.filter(p => p.id !== coverPhoto?.id).slice(0, 10)
+                const thumbsLarge = others.map(p => getPhotoUrl(p.storage_url, 220, 65, 'cover'))
+                const thumbsSmall = others.slice(0, 8).map(p => getPhotoUrl(p.storage_url, 120, 60, 'cover'))
+                const title = gallery?.title || 'Galerie-Titel'
+                const current = matchGalleryStyle({ theme: selectedTheme, typography: typographyPreset, hero: heroStyle, spacing: spacingDensity })
+                const applyStyle = (st: GalleryStyle) => {
+                  setSelectedTheme(st.theme)
+                  setTypographyPreset(st.typography)
+                  setHeroStyle(st.hero)
+                  setSpacingDensity(st.spacing)
                 }
-
-                // Mobile hero content
-                const MobileHero = () => {
-                  if (isMinimal) return (
-                    <div style={{ height: '28%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 8px', background: currentTheme.bg }}>
-                      <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.32rem', letterSpacing: currentTypo.titleTracking, textAlign: 'center' }}>{galleryLabel}</p>
-                    </div>
-                  )
-                  if (isClassic) return (
-                    <>
-                      {showImg && <div style={{ height: '38%', overflow: 'hidden' }}><img src={coverSrc!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${focalX}% ${focalY}%` }} /></div>}
-                      <div style={{ padding: '3px 6px', textAlign: 'center', borderBottom: `0.5px solid ${currentTheme.border}`, background: currentTheme.bg }}>
-                        <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.3rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                      </div>
-                    </>
-                  )
-                  if (isSplit) return (
-                    <div style={{ height: '42%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                      {showImg && <img src={coverSrc!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${focalX}% ${focalY}%` }} />}
-                      <div style={{ background: currentTheme.bg, display: 'flex', alignItems: 'flex-end', padding: '4px 5px' }}>
-                        <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.28rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                      </div>
-                    </div>
-                  )
-                  if (isJournal) return (
-                    <div style={{ height: '44%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: currentTheme.bg, gap: 3, padding: '4px' }}>
-                      {showImg && <div style={{ width: '55%', aspectRatio: '3/2', overflow: 'hidden' }}><img src={coverSrc!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${focalX}% ${focalY}%` }} /></div>}
-                      <p style={{ color: currentTheme.text, fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.28rem', letterSpacing: currentTypo.titleTracking, textAlign: 'center' }}>{galleryLabel}</p>
-                    </div>
-                  )
-                  // cinematic / frame / luxury
-                  return (
-                    <div style={{ height: '46%', position: 'relative' }}>
-                      {showImg && <img src={coverSrc!} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${focalX}% ${focalY}%` }} />}
-                      {heroStyle === 'frame'
-                        ? <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.52) 100%)' }} />
-                        : <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.6) 100%)' }} />
-                      }
-                      {heroStyle === 'frame' && <div style={{ position: 'absolute', inset: 3, border: '0.5px solid rgba(255,255,255,0.2)' }} />}
-                      {heroStyle === 'frame' ? (
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 8%' }}>
-                          <p style={{ color: 'rgba(255,255,255,0.93)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.32rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                        </div>
-                      ) : heroStyle === 'luxury' ? (
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, gap: 2 }}>
-                          <p style={{ color: 'rgba(255,255,255,0.88)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.32rem', letterSpacing: currentTypo.titleTracking, textAlign: 'center' }}>{galleryLabel}</p>
-                          <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                            <div style={{ width: 5, height: 0.5, background: 'rgba(255,255,255,0.2)' }} /><div style={{ width: 1.5, height: 1.5, borderRadius: '50%', background: 'rgba(255,255,255,0.2)' }} /><div style={{ width: 5, height: 0.5, background: 'rgba(255,255,255,0.2)' }} />
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={{ position: 'absolute', bottom: 5, left: 6, right: 6 }}>
-                          <p style={{ color: 'rgba(255,255,255,0.88)', fontFamily: currentTypo.fontFamily, fontWeight: currentTypo.titleWeight, fontSize: '0.32rem', letterSpacing: currentTypo.titleTracking }}>{galleryLabel}</p>
-                        </div>
-                      )}
-                    </div>
-                  )
-                }
-
-                // Gap from spacing density
-                const previewGap = spacingDensity === 'compact' ? 1 : spacingDensity === 'airy' ? 3 : 1.5
-
                 return (
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--text-muted)' }}>Live-Vorschau</p>
-                    <div className="flex items-start gap-2.5">
-                      {/* Desktop */}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[9px] font-semibold uppercase tracking-wider mb-1" style={{ color: 'var(--text-muted)' }}>Desktop</p>
-                        <div className="relative rounded-lg overflow-hidden" style={{ aspectRatio: '16/9', background: isFullscreen ? '#0C0C0B' : currentTheme.bg }}>
-                          <DesktopHero />
-                        </div>
+                  <div className="space-y-5">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-3 mb-1">
+                        <p className="text-[15px] font-bold" style={{ color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>Stil wählen</p>
+                        <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                          {current ? <>Aktuell: <strong style={{ color: 'var(--text-primary)' }}>{current.name}</strong></> : 'Aktuell: eigener Stil'}
+                        </p>
                       </div>
-                      {/* Mobile phone frame */}
-                      <div style={{ flexShrink: 0, width: 132 }}>
-                        <p className="text-[9px] font-semibold uppercase tracking-wider mb-1" style={{ color: 'var(--text-muted)' }}>Mobile</p>
-                        <div style={{ width: '100%', aspectRatio: '9/19.5', border: '2.5px solid var(--border-color)', borderRadius: 18, overflow: 'hidden', background: currentTheme.bg, boxShadow: '0 6px 20px rgba(0,0,0,0.15)' }}>
-                          {/* Status bar */}
-                          <div style={{ height: 8, background: isFullscreen ? '#0C0C0B' : currentTheme.bg }} />
-                          <MobileHero />
-                          {/* Photo grid */}
-                          <div style={{ padding: '3px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: previewGap, flex: 1 }}>
-                            {photos.length > 0
-                              ? photos.slice(0, 9).map((p, i) => (
-                                  <div key={i} style={{ aspectRatio: '1', borderRadius: 1.5, overflow: 'hidden', background: currentTheme.surface }}>
-                                    <img src={getPhotoUrl(p.storage_url, 80, 70, 'cover')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
-                                  </div>
-                                ))
-                              : Array.from({ length: 6 }).map((_, i) => (
-                                  <div key={i} style={{ aspectRatio: '1', borderRadius: 1.5, background: currentTheme.surface }} />
-                                ))
-                            }
+                      <p className="text-[12.5px] mb-3" style={{ color: 'var(--text-muted)' }}>
+                        Ein Klick setzt Farben, Schrift, Titelbild und Abstände. Die Vorschau zeigt deine echten Fotos.
+                      </p>
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                        {GALLERY_STYLES.map(st => {
+                          const active = current?.key === st.key
+                          return (
+                            <button
+                              key={st.key}
+                              type="button"
+                              onClick={() => applyStyle(st)}
+                              className="relative rounded-xl overflow-hidden text-left transition-all"
+                              style={{
+                                border: active ? '2px solid var(--accent)' : '1px solid var(--border-color)',
+                                padding: active ? 0 : 1,
+                                boxShadow: active ? '0 0 0 4px rgba(196,164,124,0.18)' : 'none',
+                                background: 'var(--bg-surface)',
+                              }}
+                            >
+                              <GalleryStylePreview
+                                theme={getTheme(st.theme)}
+                                typo={getTypographyPreset(st.typography)}
+                                hero={st.hero}
+                                spacing={st.spacing}
+                                title={title}
+                                coverSrc={coverSmall}
+                                focalX={focalX}
+                                focalY={focalY}
+                                thumbs={thumbsSmall}
+                              />
+                              <div className="px-3 py-2.5">
+                                <p className="text-[13px] font-bold" style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}>{st.name}</p>
+                                <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>{st.description}</p>
+                              </div>
+                              {active && (
+                                <div className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center shadow" style={{ background: 'var(--accent)' }}>
+                                  <Check className="w-3 h-3 text-white" />
+                                </div>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Large preview of the current settings */}
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--text-muted)' }}>So sieht deine Galerie aus</p>
+                      <div className="flex items-start gap-4">
+                        <div className="flex-1 min-w-0 rounded-xl overflow-hidden" style={{ border: '1px solid var(--border-color)', boxShadow: '0 8px 30px rgba(0,0,0,0.12)' }}>
+                          <GalleryStylePreview
+                            theme={currentTheme}
+                            typo={currentTypo}
+                            hero={heroStyle}
+                            spacing={spacingDensity}
+                            title={title}
+                            coverSrc={coverLarge}
+                            focalX={focalX}
+                            focalY={focalY}
+                            thumbs={thumbsLarge}
+                          />
+                        </div>
+                        <div className="hidden sm:block flex-shrink-0" style={{ width: 150 }}>
+                          <div style={{ border: '3px solid var(--border-color)', borderRadius: 22, overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}>
+                            <GalleryStylePreview
+                              device="mobile"
+                              theme={currentTheme}
+                              typo={currentTypo}
+                              hero={heroStyle}
+                              spacing={spacingDensity}
+                              title={title}
+                              coverSrc={coverSmall}
+                              focalX={focalX}
+                              focalY={focalY}
+                              thumbs={thumbsSmall}
+                            />
                           </div>
+                          <p className="text-center text-[10px] font-semibold uppercase tracking-wider mt-1.5" style={{ color: 'var(--text-muted)' }}>Handy</p>
                         </div>
                       </div>
                     </div>
@@ -1497,7 +1411,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                 return (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Titelbild (Hero)</p>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Titelbild</p>
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => setShowCoverPicker(v => !v)}
@@ -1603,8 +1517,22 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
 
               <div className="h-px" style={{ background: 'var(--border-color)' }} />
 
-              {/* ── Typografie ── */}
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Typografie</p>
+              {/* ── Feinabstimmung — individual controls, collapsed by default ── */}
+              <button
+                type="button"
+                onClick={() => setShowFineTune(v => !v)}
+                className="w-full flex items-center justify-between gap-3 text-left"
+              >
+                <span>
+                  <span className="block text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>Feinabstimmung</span>
+                  <span className="block text-[12px]" style={{ color: 'var(--text-muted)' }}>Schrift, Farben, Titelbild-Layout und Abstände einzeln anpassen</span>
+                </span>
+                <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform" style={{ color: 'var(--text-muted)', transform: showFineTune ? 'rotate(180deg)' : 'none' }} />
+              </button>
+              {showFineTune && (
+              <div className="space-y-5">
+              {/* ── Schrift ── */}
+              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Schrift</p>
               <div className="grid grid-cols-2 gap-2">
                 {TYPOGRAPHY_PRESETS.map(preset => {
                   if (preset.fontImport) {
@@ -1647,7 +1575,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               <div className="h-px" style={{ background: 'var(--border-color)' }} />
 
               {/* ── Farbpalette ── */}
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Farbpalette</p>
+              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Farben</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {GALLERY_THEMES.map(theme => (
                   <button
@@ -1682,7 +1610,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               <div className="h-px" style={{ background: 'var(--border-color)' }} />
 
               {/* ── Hero-Stil — 7 visual cards ── */}
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Hero-Stil</p>
+              <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Titelbild-Layout</p>
               {(() => {
                 // Use cover photo if set, otherwise first gallery photo as fallback
                 const heroPreview = photos.find(p => p.id === gallery?.cover_photo_id) ?? photos[0] ?? null
@@ -1695,7 +1623,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               <div className="grid grid-cols-2 gap-2">
                 {([
                   {
-                    key: 'cinematic', label: 'Cinematic',
+                    key: 'cinematic', label: 'Vollbild',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden', background: '#1B1814', position: 'relative' }}>
                         {imgEl(0.85)}
@@ -1706,7 +1634,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                     ),
                   },
                   {
-                    key: 'classic', label: 'Classic',
+                    key: 'classic', label: 'Klassisch',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden' }}>
                         <div style={{ height: '62%', background: '#1B1814', position: 'relative', overflow: 'hidden' }}>
@@ -1720,7 +1648,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                     ),
                   },
                   {
-                    key: 'minimal', label: 'Minimal',
+                    key: 'minimal', label: 'Nur Titel',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden', background: currentTheme.bg, border: `1px solid ${currentTheme.border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
                         <div style={{ width: 22, height: 22, borderRadius: '50%', border: `1.5px solid ${currentTheme.border}`, opacity: 0.6 }} />
@@ -1730,7 +1658,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                     ),
                   },
                   {
-                    key: 'editorial', label: 'Split',
+                    key: 'editorial', label: 'Geteilt',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                         <div style={{ background: '#1B1814', position: 'relative', overflow: 'hidden' }}>
@@ -1744,7 +1672,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                     ),
                   },
                   {
-                    key: 'frame', label: 'Frame',
+                    key: 'frame', label: 'Rahmen',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden', background: '#0E0C0A', position: 'relative', padding: 6 }}>
                         <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 4 }}>
@@ -1770,7 +1698,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                     ),
                   },
                   {
-                    key: 'luxury', label: 'Luxury',
+                    key: 'luxury', label: 'Elegant',
                     preview: (
                       <div style={{ aspectRatio: '16/9', borderRadius: 6, overflow: 'hidden', background: '#080604', position: 'relative' }}>
                         {imgEl(0.75)}
@@ -1821,9 +1749,9 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Abstände</p>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { key: 'compact',  label: 'Compact',  cols: 4, rows: 3, gap: 1   },
-                  { key: 'balanced', label: 'Balanced', cols: 3, rows: 3, gap: 3   },
-                  { key: 'airy',     label: 'Airy',     cols: 2, rows: 2, gap: 7   },
+                  { key: 'compact',  label: 'Kompakt',  cols: 4, rows: 3, gap: 1   },
+                  { key: 'balanced', label: 'Ausgewogen', cols: 3, rows: 3, gap: 3   },
+                  { key: 'airy',     label: 'Luftig',     cols: 2, rows: 2, gap: 7   },
                 ] as Array<{ key: string; label: string; cols: number; rows: number; gap: number }>).map(d => {
                   const active = spacingDensity === d.key
                   return (
@@ -1848,6 +1776,8 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                   )
                 })}
               </div>
+              </div>
+              )}
             </div>
           )}
 
