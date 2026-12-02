@@ -734,13 +734,17 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
 
   const getGalleryUrl = () => {
     if (publicGalleryUrl) return publicGalleryUrl
+    // window is undefined while the page is rendered on the server
+    const origin = typeof window !== 'undefined'
+      ? window.location.origin
+      : (process.env.NEXT_PUBLIC_APP_URL || 'https://fotonizer.com')
     // Project-linked: prefer custom slug, then client_token
     const projectToken = currentSlug || clientToken
-    if (projectToken) return `${window.location.origin}/gallery/${projectToken}`
+    if (projectToken) return `${origin}/gallery/${projectToken}`
     // Project-less gallery: use gallery's own slug / share_token
     const galleryToken = galleryCustomSlug || galleryShareToken
-    if (galleryToken) return `${window.location.origin}/gallery/${galleryToken}`
-    return window.location.origin
+    if (galleryToken) return `${origin}/gallery/${galleryToken}`
+    return origin
   }
 
   const shareGallery = () => setShareModal(true)
