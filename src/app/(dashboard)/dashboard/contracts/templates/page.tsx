@@ -1,9 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import TemplatesClient from './TemplatesClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function ContractTemplatesPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
 
   const [
     { data: userTemplatesRaw, error: tplError },

@@ -1,13 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import InboxClient from './InboxClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Inbox — Fotonizer' }
 
 export default async function InboxPage() {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   // Fetch photographer email for reply-to

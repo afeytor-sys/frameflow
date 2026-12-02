@@ -1,9 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import ContractsClient from './ContractsClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function ContractsPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
 
   const [
     { data: projects },

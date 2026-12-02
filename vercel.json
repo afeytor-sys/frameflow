@@ -1,4 +1,7 @@
 {
+  "regions": [
+    "dub1"
+  ],
   "functions": {
     "src/app/api/photos/upload/route.ts": {
       "maxDuration": 60

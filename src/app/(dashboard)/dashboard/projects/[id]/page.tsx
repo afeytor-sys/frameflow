@@ -8,11 +8,12 @@ import QRCodeModal from '@/components/dashboard/QRCodeModal'
 import SlugEditor from '@/components/dashboard/SlugEditor'
 import DeleteProjectButton from '@/components/dashboard/DeleteProjectButton'
 import SendPortalEmailButton from '@/components/dashboard/SendPortalEmailButton'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
 
   const { data: project } = await supabase
     .from('projects')

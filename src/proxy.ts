@@ -29,10 +29,10 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  // Refresh session if expired
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Refresh the session if expired and verify the JWT locally (ES256 via
+  // cached JWKS) — no round trip to the Supabase Auth server per request.
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null
 
   const { pathname } = request.nextUrl
 

@@ -2,12 +2,13 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { getServerLocale } from '@/lib/dashboardTranslations'
 import AutomationsClient from './AutomationsClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Automations' }
 
 export default async function AutomationsPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   const locale = await getServerLocale()

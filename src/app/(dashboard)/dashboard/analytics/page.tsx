@@ -2,12 +2,13 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import AnalyticsClient from './AnalyticsClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Analytics' }
 
 export default async function AnalyticsPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   // Read locale from cookie server-side to avoid hydration mismatch

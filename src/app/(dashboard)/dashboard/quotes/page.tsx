@@ -1,12 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import QuotesClient from './QuotesClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Angebote' }
 
 export default async function QuotesPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   const [{ data: photographer }, { data: quotes }, { data: projects }, { data: templates }] = await Promise.all([

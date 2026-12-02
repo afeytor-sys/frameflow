@@ -1,13 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import FormsClient from './FormsClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Formulare — Fotonizer' }
 
 export default async function FormsPage() {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   const { data: forms } = await supabase

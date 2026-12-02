@@ -1,12 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import BookingTypesClient from './BookingTypesClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export const metadata = { title: 'Booking Types — Fotonizer' }
 
 export default async function BookingTypesPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) redirect('/login')
 
   const { data: photographer } = await supabase

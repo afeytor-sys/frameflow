@@ -4,10 +4,11 @@ import Link from 'next/link'
 import { Plus, ArrowUpRight, Calendar, FolderOpen, FileText, Sparkles, Images, Receipt, AlertCircle, MessageSquare, TrendingUp, Euro, Clock, Inbox } from 'lucide-react'
 import AnimatedStatsLight from '@/components/dashboard/AnimatedStatsLight'
 import { dashboardT, getServerLocale } from '@/lib/dashboardTranslations'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
 
   const { data: photographer } = await supabase
     .from('photographers')

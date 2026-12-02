@@ -2,11 +2,12 @@ import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
 import GalleryDetailClient from './GalleryDetailClient'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function GalleryDetailPage({ params }: { params: Promise<{ galleryId: string }> }) {
   const { galleryId } = await params
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) return notFound()
 
   // Fetch gallery with project + client data in one query

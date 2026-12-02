@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import DashboardShell from '@/components/layout/DashboardShell'
 import { UploadProvider } from '@/contexts/UploadContext'
 import PushRegistrar from '@/components/layout/PushRegistrar'
+import { getAuthUser } from '@/lib/supabase/auth'
 
 export default async function DashboardLayout({
   children,
@@ -10,7 +11,7 @@ export default async function DashboardLayout({
   children: React.ReactNode
 }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
 
   if (!user) {
     redirect('/login')
