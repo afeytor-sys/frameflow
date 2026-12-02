@@ -90,9 +90,27 @@ const LAYOUT_OPTIONS: { key: GalleryLayout; icon: React.ElementType; label: stri
   { key: 'columns',  icon: Columns2,      label: 'Spalten' },
 ]
 
-// Thumbnail fetch widths: each step matches the CSS column width × DPR (retina).
-// Size 3 default (lg:grid-cols-4, 1248px content): 307px CSS × 2 DPR = 614px → 650px.
-const THUMB_WIDTHS: Record<number, number> = { 1: 300, 2: 460, 3: 650, 4: 860, 5: 1100 }
+// Thumbnail fetch widths: each step roughly matches the column width × DPR (retina).
+// Size 3 default (3 columns on a ~1400px screen): ~460px CSS × 2 DPR → 1000px.
+const THUMB_WIDTHS: Record<number, number> = { 1: 500, 2: 720, 3: 1000, 4: 1300, 5: 1800 }
+
+// Columns per image size, for [phone, tablet, desktop] widths of the gallery.
+// Bigger than before: the default shows 3 large photos per row on desktop.
+const COLUMN_COUNTS: Record<number, [number, number, number]> = {
+  1: [2, 4, 6],
+  2: [2, 3, 4],
+  3: [1, 2, 3],
+  4: [1, 2, 2],
+  5: [1, 1, 1],
+}
+function columnCount(size: number, width: number, fixed?: [number, number, number]): number {
+  const counts = fixed ?? COLUMN_COUNTS[size] ?? COLUMN_COUNTS[3]
+  return width < 600 ? counts[0] : width < 1000 ? counts[1] : counts[2]
+}
+
+// Width ÷ height of each photo once it has loaded, kept across re-renders and
+// layout switches so a photo never jumps back to the placeholder shape.
+const photoRatios = new Map<string, number>()
 
 // Per-size WebP quality. Sizes 1-2 are tiny on screen; 3 is the calibrated default;
 // 4-5 serve larger images where users expect more detail so we stay at 80.
@@ -117,6 +135,8 @@ interface PhotoCardProps {
   photo: Photo
   index: number
   className?: string
+  /** 'contain' shows the whole photo inside the cell (no cropping). */
+  fit?: 'cover' | 'contain'
   thumbWidth: number
   thumbQuality: number
   showTagMenu: string | null
@@ -132,7 +152,7 @@ interface PhotoCardProps {
 }
 
 const PhotoCard = memo(function PhotoCard({
-  photo, index, className,
+  photo, index, className, fit = 'cover',
   thumbWidth, thumbQuality, showTagMenu,
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
@@ -163,6 +183,7 @@ const PhotoCard = memo(function PhotoCard({
           src={getThumbnailUrl(photo, thumbWidth, thumbQuality)}
           alt={photo.filename}
           className="w-full h-full photo-img-hover"
+          fit={fit}
           priority={index < 8}
         />
       )}
@@ -253,9 +274,9 @@ const PhotoCard = memo(function PhotoCard({
 // ── Lazy image component with skeleton ──────────────────────────────
 // Uses native <img> to avoid Next.js Image fill/height constraints in masonry
 function LazyImage({
-  src, alt, className, onLoad, priority = false,
+  src, alt, className, onLoad, priority = false, fit = 'cover',
 }: {
-  src: string; fallbackSrc?: string; alt: string; className?: string; onLoad?: () => void; priority?: boolean
+  src: string; fallbackSrc?: string; alt: string; className?: string; onLoad?: () => void; priority?: boolean; fit?: 'cover' | 'contain'
 }) {
   const [loaded, setLoaded] = useState(false)
 
@@ -267,7 +288,7 @@ function LazyImage({
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
-        className={cn('w-full h-full object-cover img-reveal', loaded && 'is-loaded')}
+        className={cn('w-full h-full img-reveal', fit === 'contain' ? 'object-contain' : 'object-cover', loaded && 'is-loaded')}
         // A cached image can finish before React attaches onLoad
         ref={el => { if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true) }}
         onLoad={() => { setLoaded(true); onLoad?.() }}
@@ -277,10 +298,9 @@ function LazyImage({
 }
 
 // ── MasonryCard ─────────────────────────────────────────────────────────────
-// Identical behaviour to PhotoCard but uses a raw <img h-auto> so the browser
-// can report naturalHeight, then stores the computed CSS grid row-span as
-// local state. This means a single image load only re-renders ONE card instead
-// of forcing a GalleryViewer re-render that re-creates all N masonry items.
+// Shows the photo uncropped in its own proportions. Until it has loaded it
+// holds a 3:2 placeholder; then the card takes the photo's real ratio, so the
+// photo is never cut and the column has no gaps, at any window size.
 
 interface MasonryCardProps {
   photo: Photo
@@ -305,18 +325,21 @@ const MasonryCard = memo(function MasonryCard({
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
 }: MasonryCardProps) {
-  const [rowSpan, setRowSpan] = useState(40)
+  const [ratio, setRatio] = useState<number | null>(() => photoRatios.get(photo.id) ?? null)
   const [loaded, setLoaded] = useState(false)
   const measure = (img: HTMLImageElement) => {
-    const h = img.offsetWidth * (img.naturalHeight / img.naturalWidth)
-    setRowSpan(Math.ceil((h + 6) / 10))
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const r = img.naturalWidth / img.naturalHeight
+      photoRatios.set(photo.id, r)
+      setRatio(r)
+    }
     setLoaded(true)
   }
 
   return (
     <div
       className={cn('relative group cursor-pointer overflow-hidden rounded-sm photo-card-hover', !loaded && 'photo-ph')}
-      style={{ gridRow: `span ${rowSpan}` }}
+      style={{ aspectRatio: photo.media_type === 'video' ? undefined : String(ratio ?? 1.5) }}
       onClick={() => onLightbox(index)}
     >
       {photo.media_type === 'video' ? (
@@ -341,7 +364,7 @@ const MasonryCard = memo(function MasonryCard({
           alt={photo.filename}
           loading={index < 8 ? 'eager' : 'lazy'}
           decoding="async"
-          className={cn('w-full h-auto block photo-img-hover img-reveal', loaded && 'is-loaded')}
+          className={cn('w-full h-full object-cover block photo-img-hover img-reveal', loaded && 'is-loaded')}
           // A cached image can finish before React attaches onLoad
           ref={el => { if (el?.complete && el.naturalWidth > 0 && !loaded) measure(el) }}
           onLoad={e => measure(e.currentTarget)}
@@ -619,32 +642,29 @@ export default function GalleryViewer({
     localStorage.setItem(`ff-gallery-size-${galleryId}`, String(s))
   }
 
+  // Raster: equal square cells, the whole photo shown inside each (no cropping)
   const gridCols = {
-    1: 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-8',
-    2: 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-7',
-    3: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5',
-    4: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
-    5: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
-  }[imageSize] || 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
+    1: 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-6',
+    2: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5',
+    3: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+    4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+    5: 'grid-cols-1 sm:grid-cols-2',
+  }[imageSize] || 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
 
-  const masonryGridCols = {
-    1: 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-8',
-    2: 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-7',
-    3: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5',
-    4: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
-    5: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
-  }[imageSize] ?? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
-
-  const thumbWidth = THUMB_WIDTHS[imageSize] ?? 800
+  const thumbWidth = THUMB_WIDTHS[imageSize] ?? 1000
   const thumbQuality = THUMB_QUALITIES[imageSize] ?? 82
 
-  const columnHeight = {
-    1: 'h-48',
-    2: 'h-56',
-    3: 'h-64',
-    4: 'h-72',
-    5: 'h-80',
-  }[imageSize] || 'h-64'
+  // Width of the photo area, so the number of columns follows the window
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [gridWidth, setGridWidth] = useState(1200)
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el) return
+    setGridWidth(el.clientWidth)
+    const ro = new ResizeObserver(entries => setGridWidth(entries[0].contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [layout, filteredPhotos.length === 0])
 
   // ── Keyboard navigation ──────────────────────────────────────────
   useEffect(() => {
@@ -1194,7 +1214,7 @@ export default function GalleryViewer({
                     }
                   >
                     {sec.title}
-                    <span className="ml-1.5 text-[16px] sm:text-[14px] opacity-60" style={{ fontFamily: 'Inter, system-ui, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
+                    <span className="ml-1.5 text-[16px] sm:text-[14px] opacity-60" style={{ fontVariantNumeric: 'tabular-nums' }}>
                       {sectionCounts[sec.id] ?? 0}
                     </span>
                   </button>
@@ -1369,7 +1389,7 @@ export default function GalleryViewer({
         </div>
 
         {/* Right: layout + controls + actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           {/* Layout toggle */}
           <div className="flex items-center gap-0.5 rounded-xl p-1" style={{ background: 'rgba(0,0,0,0.04)', border: `1px solid ${tbBorder}` }}>
             {LAYOUT_OPTIONS.map(({ key, icon: Icon, label }) => (
@@ -1546,41 +1566,16 @@ export default function GalleryViewer({
           <p className="text-white/30 text-sm">Keine Fotos in dieser Auswahl.</p>
           <button onClick={() => setFilterTag(null)} className="mt-2 text-[12px] text-white/40 hover:text-white/70 transition-colors">Reset filter</button>
         </div>
-      ) : layout === 'masonry' ? (
-        /* MASONRY — each card is memoised; rowSpan lives in MasonryCard local state */
-        <div
-          className={cn('grid', masonryGridCols)}
-          style={{ gridAutoRows: '4px', rowGap: `${gap}px`, columnGap: `${gap}px` }}
-        >
-          {visiblePhotos.map((photo, index) => (
-            <MasonryCard
-              key={photo.id}
-              photo={photo}
-              index={index}
-              thumbWidth={thumbWidth}
-              thumbQuality={thumbQuality}
-              showTagMenu={showTagMenu}
-              tagsEnabled={tagsEnabled}
-              downloadEnabled={downloadEnabled}
-              canMarkPrivate={canMarkPrivate}
-              onLightbox={handleLightbox}
-              onToggleFavorite={handleToggleFav}
-              onSetTag={handleSetTag}
-              onDownload={handleDownload}
-              onTogglePrivate={handleTogglePriv}
-              onToggleTagMenu={handleTagMenu}
-            />
-          ))}
-        </div>
       ) : layout === 'grid' ? (
-        /* GRID — uniform squares */
-        <div className={cn('grid', gridCols)} style={{ gap: `${gap}px` }}>
+        /* RASTER — equal square cells, each photo whole inside its cell */
+        <div ref={gridRef} className={cn('grid', gridCols)} style={{ gap: `${gap}px` }}>
           {visiblePhotos.map((photo, index) => (
             <PhotoCard
               key={photo.id}
               photo={photo}
               index={index}
               className="aspect-square"
+              fit="contain"
               thumbWidth={thumbWidth}
               thumbQuality={thumbQuality}
               showTagMenu={showTagMenu}
@@ -1596,31 +1591,41 @@ export default function GalleryViewer({
             />
           ))}
         </div>
-      ) : (
-        /* COLUMNS — 2 columns, landscape-ish */
-        <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: `${gap}px` }}>
-          {visiblePhotos.map((photo, index) => (
-            <PhotoCard
-              key={photo.id}
-              photo={photo}
-              index={index}
-              className={cn('w-full', columnHeight)}
-              thumbWidth={thumbWidth}
-              thumbQuality={thumbQuality}
-              showTagMenu={showTagMenu}
-              tagsEnabled={tagsEnabled}
-              downloadEnabled={downloadEnabled}
-              canMarkPrivate={canMarkPrivate}
-              onLightbox={handleLightbox}
-              onToggleFavorite={handleToggleFav}
-              onSetTag={handleSetTag}
-              onDownload={handleDownload}
-              onTogglePrivate={handleTogglePriv}
-              onToggleTagMenu={handleTagMenu}
-            />
-          ))}
-        </div>
-      )}
+      ) : (() => {
+        /* MASONRY / SPALTEN — photos uncropped in their own proportions, laid out
+           in columns. Photo 1, 2, 3 sit side by side, then 4, 5, 6, so the
+           order still reads left to right. */
+        const cols = layout === 'columns'
+          ? columnCount(imageSize, gridWidth, [1, 2, 2])
+          : columnCount(imageSize, gridWidth)
+        return (
+          <div ref={gridRef} className="flex items-start" style={{ gap: `${gap}px` }}>
+            {Array.from({ length: cols }, (_, c) => (
+              <div key={c} className="flex-1 min-w-0 flex flex-col" style={{ gap: `${gap}px` }}>
+                {visiblePhotos.map((photo, index) => index % cols !== c ? null : (
+                  <MasonryCard
+                    key={photo.id}
+                    photo={photo}
+                    index={index}
+                    thumbWidth={thumbWidth}
+                    thumbQuality={thumbQuality}
+                    showTagMenu={showTagMenu}
+                    tagsEnabled={tagsEnabled}
+                    downloadEnabled={downloadEnabled}
+                    canMarkPrivate={canMarkPrivate}
+                    onLightbox={handleLightbox}
+                    onToggleFavorite={handleToggleFav}
+                    onSetTag={handleSetTag}
+                    onDownload={handleDownload}
+                    onTogglePrivate={handleTogglePriv}
+                    onToggleTagMenu={handleTagMenu}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        )
+      })()}
 
       {/* ── Load More ── */}
       {visibleCount < filteredPhotos.length && (

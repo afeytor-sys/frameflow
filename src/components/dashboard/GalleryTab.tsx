@@ -28,6 +28,8 @@ import { cn } from '@/lib/utils'
 import { GALLERY_THEMES, TYPOGRAPHY_PRESETS, SPACING_DENSITIES, GALLERY_STYLES, DEFAULT_GALLERY_STYLE, getGalleryStyle, getTheme, getTypographyPreset, matchGalleryStyle, type GalleryStyle } from '@/lib/galleryThemes'
 import GalleryStylePreview from '@/components/dashboard/gallery/GalleryStylePreview'
 import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
+import CoverFocusCard from '@/components/dashboard/gallery/CoverFocusCard'
+import { SET_PRESET_GROUPS } from '@/lib/gallerySetPresets'
 import toast from 'react-hot-toast'
 
 // Creative set name suggestions
@@ -106,25 +108,6 @@ interface Props {
   galleryCustomSlug?: string | null
 }
 
-// Focal point crosshair — shared by desktop and mobile pickers
-function FocalCrosshair({ x, y }: { x: number; y: number }) {
-  return (
-    <div className="absolute inset-0 pointer-events-none">
-      {/* Dimmed quadrant overlay — keeps focus on the clicked point */}
-      <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.18)' }} />
-      {/* Crosshair lines */}
-      <div className="absolute top-0 bottom-0 w-px" style={{ left: `${x}%`, background: 'rgba(255,255,255,0.6)' }} />
-      <div className="absolute left-0 right-0 h-px" style={{ top: `${y}%`, background: 'rgba(255,255,255,0.6)' }} />
-      {/* Center dot */}
-      <div
-        className="absolute"
-        style={{ left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)' }}
-      >
-        <div className="w-4 h-4 rounded-full border-2 border-white shadow-md" style={{ background: 'rgba(255,255,255,0.3)', boxShadow: '0 0 0 1px rgba(0,0,0,0.4)' }} />
-      </div>
-    </div>
-  )
-}
 
 // Sortable photo item — wrapped in memo so only the photos whose props actually changed re-render
 const SortablePhoto = memo(function SortablePhoto({
@@ -275,7 +258,6 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [showMoveToSet, setShowMoveToSet] = useState(false)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [showCoverPicker, setShowCoverPicker] = useState(false)
-  const [showFocalModal, setShowFocalModal] = useState(false)
   const [uploadingCover, setUploadingCover] = useState(false)
   const coverUploadRef = useRef<HTMLInputElement>(null)
   const globalDragCounter = useRef(0)
@@ -768,6 +750,20 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
     if (error) { toast.error('Fehler'); return }
     setSections(prev => [...prev, data])
     toast.success(`Set "${title}" erstellt`)
+  }
+
+  /** Adds several sets in one go (from the presets), skipping names that already exist. */
+  const addSections = async (titles: string[]) => {
+    if (!gallery) return
+    const existing = new Set(sections.map(x => x.title.trim().toLowerCase()))
+    const fresh = titles.filter(t => !existing.has(t.toLowerCase()))
+    if (fresh.length === 0) return
+    const rows = fresh.map((title, i) => ({ gallery_id: gallery.id, title, display_order: sections.length + i }))
+    const { data, error } = await supabase.from('gallery_sections').insert(rows).select()
+    if (error || !data) { toast.error('Fehler'); return }
+    const added = [...data].sort((a, b) => a.display_order - b.display_order)
+    setSections(prev => [...prev, ...added])
+    toast.success(fresh.length === 1 ? `Set "${fresh[0]}" hinzugefügt` : `${fresh.length} Sets hinzugefügt`)
   }
 
   const renameSection = async (id: string) => {
@@ -1410,65 +1406,18 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                 const coverPhoto = photos.find(p => p.id === gallery?.cover_photo_id)
                 return (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Titelbild</p>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => setShowCoverPicker(v => !v)}
-                          className="flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors"
-                          style={{ background: showCoverPicker ? 'var(--accent)' : 'var(--bg-hover)', color: showCoverPicker ? '#fff' : 'var(--text-primary)' }}
-                        >
-                          <Images className="w-3 h-3" />Aus Galerie
-                        </button>
-                        <label className="flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-lg cursor-pointer transition-colors" style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)' }}>
-                          {uploadingCover ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Upload className="w-3 h-3" />Hochladen</>}
-                          <input ref={coverUploadRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} disabled={uploadingCover} />
-                        </label>
-                      </div>
-                    </div>
-
-                    {coverPhoto ? (
-                      <div className="space-y-2">
-                        {/* Compact focal point card */}
-                        <div
-                          className="relative rounded-lg overflow-hidden cursor-pointer group"
-                          style={{ height: 72, background: '#111' }}
-                          onClick={() => setShowFocalModal(true)}
-                        >
-                          <img
-                            src={getPhotoUrl(coverPhoto.thumbnail_url || coverPhoto.storage_url, 600, 80, 'cover')}
-                            alt="" className="w-full h-full object-cover"
-                            style={{ objectPosition: `${focalX}% ${focalY}%` }}
-                          />
-                          {/* Crosshair dot */}
-                          <div className="absolute pointer-events-none" style={{ left: `${focalX}%`, top: `${focalY}%`, transform: 'translate(-50%, -50%)' }}>
-                            <div className="w-3.5 h-3.5 rounded-full border-2 border-white shadow" style={{ background: 'rgba(255,255,255,0.25)', boxShadow: '0 0 0 1px rgba(0,0,0,0.4)' }} />
-                          </div>
-                          {/* Hover overlay */}
-                          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.45)' }}>
-                            <span className="text-white text-[11px] font-medium px-2.5 py-1 rounded-lg" style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}>Fokuspunkt ändern</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <p className="text-[11px] truncate flex-1 mr-2" style={{ color: 'var(--text-muted)' }}>
-                            <span className="font-medium" style={{ color: 'var(--text-primary)' }}>{coverPhoto.filename}</span>
-                            {' '}· <span className="font-mono" style={{ color: 'var(--accent)' }}>{focalX}% / {focalY}%</span>
-                          </p>
-                          <button
-                            onClick={() => setCoverPhoto(gallery!.cover_photo_id!)}
-                            className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-lg flex-shrink-0 transition-colors"
-                            style={{ background: 'rgba(232,76,26,0.08)', color: '#E84C1A' }}
-                          >
-                            <X className="w-3 h-3" />Entfernen
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-center gap-2 rounded-xl" style={{ height: 64, border: '2px dashed var(--border-color)', background: 'var(--bg-hover)' }}>
-                        <ImageIcon className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-                        <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>Kein Titelbild gewählt</p>
-                      </div>
-                    )}
+                    <CoverFocusCard
+                      src={coverPhoto ? getPhotoUrl(coverPhoto.storage_url, 1400, 82) : null}
+                      filename={coverPhoto?.filename}
+                      focalX={focalX}
+                      focalY={focalY}
+                      onFocalChange={(x, y) => { setFocalX(x); setFocalY(y) }}
+                      onPickFromGallery={() => setShowCoverPicker(true)}
+                      onUpload={() => coverUploadRef.current?.click()}
+                      uploading={uploadingCover}
+                      onRemove={() => setCoverPhoto(gallery!.cover_photo_id!)}
+                    />
+                    <input ref={coverUploadRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} disabled={uploadingCover} />
 
                     {/* Cover picker modal */}
                     {showCoverPicker && (
@@ -1786,13 +1735,58 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Teile deine Galerie in Sets auf (z.B. Getting Ready, Trauung)</p>
-                <button onClick={() => addSection()} className="flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium rounded-lg text-white" style={{ background: 'var(--accent)' }}>
+                <button onClick={() => addSection()} title="Eigenes Set hinzufügen" className="flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium rounded-lg text-white" style={{ background: 'var(--accent)' }}>
                   <Plus className="w-3 h-3" />Set
                 </button>
               </div>
+              {/* One-click presets */}
+              <div className="rounded-xl p-3.5 space-y-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: 'var(--text-muted)' }}>Vorlagen · ein Klick fügt das Set hinzu</p>
+                {SET_PRESET_GROUPS.map(group => {
+                  const have = new Set(sections.map(x => x.title.trim().toLowerCase()))
+                  const missing = group.sets.filter(t => !have.has(t.toLowerCase()))
+                  return (
+                    <div key={group.key}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>{group.label}</span>
+                        {missing.length > 1 && (
+                          <button onClick={() => addSections(missing)} className="text-[11.5px] font-semibold" style={{ color: 'var(--accent)' }}>
+                            Alle hinzufügen
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {group.sets.map(title => {
+                          const added = have.has(title.toLowerCase())
+                          return (
+                            <button
+                              key={title}
+                              onClick={() => !added && addSections([title])}
+                              disabled={added}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-medium transition-all"
+                              style={{
+                                background: added ? 'rgba(196,164,124,0.14)' : 'transparent',
+                                color: added ? 'var(--accent)' : 'var(--text-primary)',
+                                border: `1px solid ${added ? 'rgba(196,164,124,0.45)' : 'var(--border-color)'}`,
+                                cursor: added ? 'default' : 'pointer',
+                              }}
+                              onMouseEnter={e => { if (!added) e.currentTarget.style.borderColor = 'var(--accent)' }}
+                              onMouseLeave={e => { if (!added) e.currentTarget.style.borderColor = 'var(--border-color)' }}
+                            >
+                              {added ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                              {title}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
               {sections.length === 0 ? (
                 <div className="text-center py-6 rounded-lg" style={{ border: '2px dashed var(--border-color)' }}>
-                  <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>Noch keine Sets. Erstelle Sets um Fotos zu gruppieren.</p>
+                  <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>Noch keine Sets. Klick oben auf eine Vorlage oder auf „+ Set“.</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -2348,53 +2342,6 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
         </div>
       )}
 
-      {/* Focal point modal — rendered via portal so it always escapes any stacking context */}
-      {showFocalModal && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(8px)' }}>
-          <div className="w-full rounded-2xl overflow-hidden flex flex-col" style={{ maxWidth: 720, background: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}>
-            <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: '1px solid var(--border-color)' }}>
-              <div>
-                <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>Fokuspunkt setzen</p>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Klick auf das Bild um den Fokuspunkt zu setzen</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--accent)' }}>{focalX}% / {focalY}%</span>
-                <button onClick={() => setShowFocalModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors" style={{ color: 'var(--text-muted)' }} onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            {gallery?.cover_photo_id && (() => {
-              const cp = photos.find(p => p.id === gallery.cover_photo_id)
-              if (!cp) return null
-              return (
-                <div
-                  className="relative cursor-crosshair select-none"
-                  style={{ aspectRatio: '16/9', background: '#111' }}
-                  onClick={e => {
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    setFocalX(Math.round(((e.clientX - rect.left) / rect.width) * 100))
-                    setFocalY(Math.round(((e.clientY - rect.top) / rect.height) * 100))
-                  }}
-                >
-                  <img
-                    src={getPhotoUrl(cp.thumbnail_url || cp.storage_url, 1200, 85, 'cover')}
-                    alt="" className="w-full h-full object-cover pointer-events-none"
-                    style={{ objectPosition: `${focalX}% ${focalY}%` }}
-                  />
-                  <FocalCrosshair x={focalX} y={focalY} />
-                </div>
-              )
-            })()}
-            <div className="flex items-center justify-end gap-2 px-4 py-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-              <button onClick={() => setShowFocalModal(false)} className="px-4 py-1.5 rounded-lg text-[12px] font-medium text-white" style={{ background: 'var(--accent)' }}>
-                Übernehmen
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
     </div>
   )
 }

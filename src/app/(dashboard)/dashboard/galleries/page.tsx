@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Images, Plus, Download, Share2, X, Check, Lock, Sparkles, GripHorizontal, Trash2, ImageIcon } from 'lucide-react'
 import { getPhotoUrl } from '@/lib/utils'
 import { DEFAULT_GALLERY_STYLE } from '@/lib/galleryThemes'
+import { SET_PRESETS } from '@/lib/gallerySetPresets'
 import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import toast from 'react-hot-toast'
 import { useLocale } from '@/hooks/useLocale'
@@ -58,7 +59,7 @@ interface Project {
   client?: { full_name: string } | { full_name: string }[] | null
 }
 
-const SET_SUGGESTIONS_DE = ['Getting Ready', 'Trauung', 'Feier', 'Portraits', 'Details', 'Highlights', 'Momente']
+const SET_SUGGESTIONS_DE = SET_PRESETS
 const SET_SUGGESTIONS_EN = ['Getting Ready', 'Ceremony', 'Reception', 'Portraits', 'Details', 'Highlights', 'Moments']
 
 const T = {

@@ -13,6 +13,7 @@ import InternalNotesTab from './InternalNotesTab'
 import EmailTab from './EmailTab'
 import type { Contract, Plan } from '@/types/database'
 import { DEFAULT_GALLERY_STYLE } from '@/lib/galleryThemes'
+import { SET_PRESETS } from '@/lib/gallerySetPresets'
 import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import { usePlanLimits } from '@/hooks/usePlanLimits'
 import UpgradeModal from './UpgradeModal'
@@ -100,7 +101,7 @@ interface Props {
 // TABS is now built inside the component using translations
 
 const MWST_RATE = 0.19
-const SET_SUGGESTIONS = ['Getting Ready', 'Ceremony', 'Reception', 'Portraits', 'Details', 'Highlights', 'Moments']
+const SET_SUGGESTIONS = SET_PRESETS
 
 export default function ProjectTabs({ project, contracts, galleries: initialGalleries, invoicesInitial = [], plan, userTemplates = [], photographerName, photographerMessageTemplates, clientUrl, hasTimeline = false }: Props) {
   const locale = useLocale()

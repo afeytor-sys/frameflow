@@ -634,8 +634,10 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
       )
     }
 
+    // Buttons and info use Fotonizer's neutral font; only the cover title and
+    // date (which set their own fontFamily) use the gallery style's font.
     return (
-      <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: typo.fontFamily, ['--photo-ph' as string]: theme.surface } as React.CSSProperties}>
+      <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: 'var(--font-body), "DM Sans", system-ui, sans-serif', ['--photo-ph' as string]: theme.surface } as React.CSSProperties}>
         {typo.fontImport && <link rel="stylesheet" href={typo.fontImport} />}
 
         {heroBlock}
