@@ -260,20 +260,16 @@ function LazyImage({
   const [loaded, setLoaded] = useState(false)
 
   return (
-    <div className={cn('relative w-full h-full', className)}>
-      {!loaded && (
-        <div className="absolute inset-0 bg-white/8 animate-pulse rounded-sm" />
-      )}
+    <div className={cn('relative w-full h-full', !loaded && 'photo-ph', className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
-        className={cn(
-          'w-full h-full object-cover transition-opacity duration-300',
-          loaded ? 'opacity-100' : 'opacity-0'
-        )}
+        className={cn('w-full h-full object-cover img-reveal', loaded && 'is-loaded')}
+        // A cached image can finish before React attaches onLoad
+        ref={el => { if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true) }}
         onLoad={() => { setLoaded(true); onLoad?.() }}
       />
     </div>
@@ -310,10 +306,16 @@ const MasonryCard = memo(function MasonryCard({
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
 }: MasonryCardProps) {
   const [rowSpan, setRowSpan] = useState(40)
+  const [loaded, setLoaded] = useState(false)
+  const measure = (img: HTMLImageElement) => {
+    const h = img.offsetWidth * (img.naturalHeight / img.naturalWidth)
+    setRowSpan(Math.ceil((h + 6) / 10))
+    setLoaded(true)
+  }
 
   return (
     <div
-      className="relative group cursor-pointer overflow-hidden rounded-sm photo-card-hover"
+      className={cn('relative group cursor-pointer overflow-hidden rounded-sm photo-card-hover', !loaded && 'photo-ph')}
       style={{ gridRow: `span ${rowSpan}` }}
       onClick={() => onLightbox(index)}
     >
@@ -339,12 +341,10 @@ const MasonryCard = memo(function MasonryCard({
           alt={photo.filename}
           loading={index < 8 ? 'eager' : 'lazy'}
           decoding="async"
-          className="w-full h-auto block photo-img-hover"
-          onLoad={e => {
-            const img = e.currentTarget
-            const h = img.offsetWidth * (img.naturalHeight / img.naturalWidth)
-            setRowSpan(Math.ceil((h + 6) / 10))
-          }}
+          className={cn('w-full h-auto block photo-img-hover img-reveal', loaded && 'is-loaded')}
+          // A cached image can finish before React attaches onLoad
+          ref={el => { if (el?.complete && el.naturalWidth > 0 && !loaded) measure(el) }}
+          onLoad={e => measure(e.currentTarget)}
         />
       )}
       <div className="absolute inset-0" />
@@ -738,6 +738,16 @@ export default function GalleryViewer({
     mq.addEventListener('change', handler)
     return () => mq.removeEventListener('change', handler)
   }, [])
+
+  // ── Preload the photos next to the open one, so arrows and swipes feel instant
+  useEffect(() => {
+    if (lightboxIndex === null || filteredPhotos.length < 2) return
+    const n = filteredPhotos.length
+    for (const i of [(lightboxIndex + 1) % n, (lightboxIndex - 1 + n) % n]) {
+      const p = filteredPhotos[i]
+      if (p && p.media_type !== 'video') { const img = new Image(); img.src = getLightboxUrl(p) }
+    }
+  }, [lightboxIndex, filteredPhotos])
 
   // ── Auto-hide lightbox controls after 3 s of inactivity ──────────
   const resetHideTimer = useCallback(() => {
@@ -1634,7 +1644,11 @@ export default function GalleryViewer({
       {/* ── LIGHTBOX ── */}
       {lightboxIndex !== null && currentPhoto && (
         <div
-          className="fixed inset-0 z-[100] bg-black flex items-center justify-center"
+          className="fixed inset-0 z-[100] flex items-center justify-center lb-in"
+          style={{ background: '#0B0B0A' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Foto ${lightboxIndex + 1} von ${filteredPhotos.length}`}
           onClick={() => { if (justSwiped.current) { justSwiped.current = false; return } closeLightbox() }}
           onMouseMove={resetHideTimer}
           onTouchStart={e => { touchStartX.current = e.touches[0].clientX; resetHideTimer() }}
@@ -1651,7 +1665,7 @@ export default function GalleryViewer({
             className={cn('absolute top-0 left-0 right-0 flex items-center justify-between px-6 py-4 bg-gradient-to-b from-black/70 to-transparent z-10 transition-opacity duration-300', hideControls ? 'opacity-0 pointer-events-none' : 'opacity-100')}
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="text-white/40 text-sm">{lightboxIndex + 1} <span className="text-white/20">/ {filteredPhotos.length}</span></span>
+            <span className="text-white/70 text-[13px] tracking-[0.08em] tabular-nums">{lightboxIndex + 1} <span className="text-white/35">/ {filteredPhotos.length}</span></span>
             <div className="flex items-center gap-2">
               {downloadEnabled && (
                 <button onClick={() => downloadPhoto(currentPhoto)} className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm transition-all">
@@ -1675,6 +1689,17 @@ export default function GalleryViewer({
           {/* Media — fills full viewport */}
           <div className="absolute inset-0 flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
             {!lightboxLoaded && <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="w-6 h-6 text-white/30 animate-spin" /></div>}
+            {/* The grid thumbnail is already cached: show it at once, the sharp version replaces it */}
+            {currentPhoto.media_type !== 'video' && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={`ph-${currentPhoto.id}`}
+                src={getThumbnailUrl(currentPhoto, thumbWidth, thumbQuality)}
+                alt=""
+                aria-hidden
+                className="absolute inset-0 w-full h-full object-contain"
+              />
+            )}
             {currentPhoto.media_type === 'video' ? (
               <video
                 key={currentPhoto.id}
@@ -1691,7 +1716,7 @@ export default function GalleryViewer({
                 key={currentPhoto.id}
                 src={getLightboxUrl(currentPhoto)}
                 alt={currentPhoto.filename}
-                className={cn('object-contain transition-opacity duration-300', lightboxLoaded ? 'opacity-100' : 'opacity-0')}
+                className={cn('relative object-contain', lightboxLoaded ? 'lb-img-in' : 'opacity-0')}
                 style={{ maxWidth: '100vw', maxHeight: '100vh', width: 'auto', height: 'auto' }}
                 onLoad={() => setLightboxLoaded(true)}
                 loading="eager"
@@ -1714,7 +1739,7 @@ export default function GalleryViewer({
           >
             <button onClick={() => toggleFavorite(currentPhoto.id)} className={cn('flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all', currentPhoto.is_favorite ? 'bg-rose-500 text-white' : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white')}>
               <Heart className={cn('w-4 h-4', currentPhoto.is_favorite && 'fill-white')} />
-              {currentPhoto.is_favorite ? 'Favorit ✓' : 'Favorit'}
+              Favorit
             </button>
             {/* Tag buttons — color only, no text */}
             {tagsEnabled && (

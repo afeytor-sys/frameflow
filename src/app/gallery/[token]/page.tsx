@@ -5,7 +5,7 @@ import { Images } from 'lucide-react'
 import GalleryViewer from '@/components/client-portal/GalleryViewer'
 import { getTheme, getSpacingGap, getTypographyPreset } from '@/lib/galleryThemes'
 import type { SpacingDensity } from '@/lib/galleryThemes'
-import GalleryPasswordGate from './GalleryPasswordGate'
+import GalleryPasswordGate, { type GateCover } from './GalleryPasswordGate'
 import { getGalleryStoreBanner } from '@/lib/store'
 import StoreBanner from '@/components/client-portal/StoreBanner'
 import { getPhotoUrl } from '@/lib/utils'
@@ -409,6 +409,12 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     // ── Typography preset ────────────────────────────────────────────
     const typo = getTypographyPreset(galleryExtra.typography_preset ?? null)
 
+    // Blurred low-res cover, painted behind the hero photo so the visitor
+    // sees the picture forming instead of a black screen while it loads.
+    const heroPh = heroUrl
+      ? <div aria-hidden className="hero-ph" style={{ backgroundImage: `url(${getPhotoUrl(heroUrl, 48, 40, 'cover')})`, backgroundPosition: `${focalX}% ${focalY}%` }} />
+      : null
+
     // ── Hero: choose style ───────────────────────────────────────────
     const imgRequired = ['cinematic', 'editorial', 'frame', 'luxury']
     const effectiveStyle = (imgRequired.includes(heroStyle) && !heroUrl) ? 'minimal' : heroStyle
@@ -419,6 +425,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
       heroBlock = (
         <div style={{ position: 'relative', height: '100svh', minHeight: 560, overflow: 'hidden', background: '#0C0C0B' }}>
           <style dangerouslySetInnerHTML={{ __html: focalCss }} />
+          {heroPh}
           <img
             src={getPhotoUrl(heroUrl!, 1920, 82, 'cover')}
             alt=""
@@ -454,6 +461,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
         <div style={{ position: 'relative', height: '100svh', minHeight: 560, background: '#0A0A08', padding: 'clamp(12px, 2.5vw, 32px)', boxSizing: 'border-box' }}>
           <style dangerouslySetInnerHTML={{ __html: focalCss }} />
           <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+            {heroPh}
             <img className="gh gallery-hero-kb" src={getPhotoUrl(heroUrl!, 1920, 82, 'cover')} alt="" fetchPriority="high" decoding="async"
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             {/* Soft vignette so centered text is readable on any photo */}
@@ -515,6 +523,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
       heroBlock = (
         <div style={{ position: 'relative', height: '100svh', minHeight: 560, overflow: 'hidden', background: '#060604' }}>
           <style dangerouslySetInnerHTML={{ __html: focalCss }} />
+          {heroPh}
           <img className="gh gallery-hero-kb" src={getPhotoUrl(heroUrl!, 1920, 85, 'cover')} alt="" fetchPriority="high" decoding="async"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.22) 65%, rgba(0,0,0,0.52) 100%)' }} />
@@ -551,7 +560,8 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 'clamp(420px, 60vh, 700px)' }}>
           <style dangerouslySetInnerHTML={{ __html: focalCss }} />
           <div style={{ position: 'relative', overflow: 'hidden' }}>
-            <img src={getPhotoUrl(heroUrl, 1600, 82, 'cover')} alt="" fetchPriority="high" decoding="async" className="gh" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            {heroPh}
+            <img src={getPhotoUrl(heroUrl, 1600, 82, 'cover')} alt="" fetchPriority="high" decoding="async" className="gh" style={{ position: 'relative', width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           </div>
           <div style={{ background: theme.bg, padding: '48px clamp(24px, 5vw, 56px)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', borderBottom: `1px solid ${theme.border}` }}>
             {photographer && (
@@ -597,9 +607,10 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
       heroBlock = (
         <div style={{ position: 'relative' }}>
           {heroUrl && (
-            <div style={{ width: '100%', height: 'clamp(600px, 78vh, 960px)', overflow: 'hidden', background: '#1A1A18' }}>
+            <div style={{ position: 'relative', width: '100%', height: 'clamp(600px, 78vh, 960px)', overflow: 'hidden', background: '#1A1A18' }}>
               <style dangerouslySetInnerHTML={{ __html: focalCss }} />
-              <img src={getPhotoUrl(heroUrl, 1920, 80, 'cover')} alt="" fetchPriority="high" decoding="async" className="gh" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              {heroPh}
+              <img src={getPhotoUrl(heroUrl, 1920, 80, 'cover')} alt="" fetchPriority="high" decoding="async" className="gh" style={{ position: 'relative', width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             </div>
           )}
           <div style={{ background: theme.bg, padding: '32px clamp(20px, 5vw, 64px) 24px', textAlign: 'center', borderBottom: `1px solid ${theme.border}` }}>
@@ -624,7 +635,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     }
 
     return (
-      <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: typo.fontFamily }}>
+      <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: typo.fontFamily, ['--photo-ph' as string]: theme.surface } as React.CSSProperties}>
         {typo.fontImport && <link rel="stylesheet" href={typo.fontImport} />}
 
         {heroBlock}
@@ -664,12 +675,31 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     )
   }
 
+  // What the password screen shows: the cover photo, title and the gallery's own font
+  const gateTypo = getTypographyPreset(galleryExtra.typography_preset ?? null)
+  const gateCoverPhoto = (coverPhotoId ? allPhotos.find(p => p.id === coverPhotoId) : null) ?? publicPhotos[0] ?? null
+  const gateCover: GateCover = {
+    imageUrl: gateCoverPhoto ? getPhotoUrl(gateCoverPhoto.storage_url, 1920, 82, 'cover') : null,
+    placeholderUrl: gateCoverPhoto ? getPhotoUrl(gateCoverPhoto.storage_url, 48, 40, 'cover') : null,
+    focalX,
+    focalY,
+    title: heroTitle,
+    date: formattedDate,
+    studioName: photographer?.studio_name || photographer?.full_name || null,
+    logoUrl: photographer?.logo_url ?? null,
+    fontFamily: gateTypo.fontFamily,
+    fontImport: gateTypo.fontImport ?? null,
+    titleWeight: gateTypo.titleWeight,
+    titleTracking: gateTypo.titleTracking,
+  }
+
   // ── Access logic ──────────────────────────────────────────────────────────
   // Both passwords → GalleryPasswordGate handles which level was entered.
   // We pre-render both JSX trees server-side and pass them as ReactNode props.
   if (galleryPassword && guestPassword) {
     return (
       <GalleryPasswordGate
+        cover={gateCover}
         password={galleryPassword}
         guestPassword={guestPassword}
         publicContent={renderGallery(publicPhotos, false)}
@@ -681,7 +711,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   // Kunden-only password: full access after entering
   if (galleryPassword) {
     return (
-      <GalleryPasswordGate password={galleryPassword}>
+      <GalleryPasswordGate cover={gateCover} password={galleryPassword}>
         {renderGallery(allAccessPhotos, true)}
       </GalleryPasswordGate>
     )
@@ -690,7 +720,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   // Guest-only password: non-private photos after entering
   if (guestPassword) {
     return (
-      <GalleryPasswordGate password={guestPassword}>
+      <GalleryPasswordGate cover={gateCover} password={guestPassword}>
         {renderGallery(publicPhotos)}
       </GalleryPasswordGate>
     )
