@@ -559,7 +559,7 @@ export const blogPosts: BlogPost[] = [
   <thead>
     <tr>
       <th>Feature</th>
-      <th>Fotonizer Pro<br/>€29/Mo</th>
+      <th>Fotonizer Pro<br/>€35/Mo</th>
       <th>PicDrop Studio<br/>€20/Mo</th>
       <th>Pixieset Suite<br/>€62/Mo</th>
       <th>Studio Ninja<br/>€25/Mo</th>
@@ -665,7 +665,7 @@ export const blogPosts: BlogPost[] = [
     </tr>
     <tr class="highlight-row">
       <td><strong>Monatlicher Preis (alles inkl.)</strong></td>
-      <td><strong style="color:#C4A47C;font-size:16px;">€29</strong> <span class="winner-badge">Best Value</span></td>
+      <td><strong style="color:#C4A47C;font-size:16px;">€35</strong> <span class="winner-badge">Best Value</span></td>
       <td><strong>€20</strong><br/><span style="font-size:11px;color:var(--text-muted);">+ €80 andere Tools</span></td>
       <td><strong>€62</strong></td>
       <td><strong>€25</strong><br/><span style="font-size:11px;color:var(--text-muted);">+ Galerie fehlt</span></td>
@@ -692,9 +692,9 @@ export const blogPosts: BlogPost[] = [
   <div class="vs-mid">vs.</div>
   <div class="vs-col winner">
     <div class="vs-label">Fotonizer Pro</div>
-    <div class="vs-price-big" style="color:#C4A47C;">€29<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
+    <div class="vs-price-big" style="color:#C4A47C;">€35<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
     <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Alles inkl.: Buchung, Galerie, Vertrag, Rechnung, CRM, Fragebogen, Moodboard</div>
-    <div class="savings-badge">Du sparst €288/Jahr</div>
+    <div class="savings-badge">Du sparst €216/Jahr</div>
   </div>
 </div>
 
@@ -711,9 +711,9 @@ export const blogPosts: BlogPost[] = [
   <div class="vs-mid">vs.</div>
   <div class="vs-col winner">
     <div class="vs-label">Fotonizer Pro</div>
-    <div class="vs-price-big" style="color:#C4A47C;">€29<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
+    <div class="vs-price-big" style="color:#C4A47C;">€35<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
     <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Ein System. Alles drin. Kein Tool-Chaos.</div>
-    <div class="savings-badge">Du sparst €960/Jahr</div>
+    <div class="savings-badge">Du sparst €888/Jahr</div>
   </div>
 </div>
 
@@ -730,9 +730,9 @@ export const blogPosts: BlogPost[] = [
   <div class="vs-mid">vs.</div>
   <div class="vs-col winner">
     <div class="vs-label">Fotonizer Studio</div>
-    <div class="vs-price-big" style="color:#C4A47C;">€79<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
-    <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Team-Features, Pipeline CRM, Priority Support, Automations</div>
-    <div class="savings-badge">Du sparst €1.152/Jahr</div>
+    <div class="vs-price-big" style="color:#C4A47C;">€49<span style="font-size:1rem;font-weight:400;">/Mo</span></div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:8px;">2 TB Speicher, Pipeline CRM, Automationen</div>
+    <div class="savings-badge">Du sparst €1.512/Jahr</div>
   </div>
 </div>
 
@@ -749,7 +749,7 @@ export const blogPosts: BlogPost[] = [
   <li>Irgendwas für Fragebögen: +€10–25/Mo</li>
 </ul>
 
-<p>PicDrop + alle Einzeltools = <strong>€58–72/Mo.</strong> Doppelt so teuer wie Fotonizer Pro (€29/Mo) – und ein fragmentiertes Erlebnis für dich und deine Kunden.</p>
+<p>PicDrop + alle Einzeltools = <strong>€58–72/Mo.</strong> Fast doppelt so teuer wie Fotonizer Pro (€35/Mo) – und ein fragmentiertes Erlebnis für dich und deine Kunden.</p>
 
 <div class="highlight-box">
   <p style="margin:0 0 8px;font-weight:700;color:var(--text-primary);">Die "günstige" Galerie ist selten wirklich günstig</p>
@@ -794,7 +794,7 @@ export const blogPosts: BlogPost[] = [
 
 <div class="cta-inline">
   <p style="margin:0 0 0.5rem;font-weight:800;font-size:1.2rem;color:var(--text-primary);">Bereit, deine Tool-Rechnung zu halbieren?</p>
-  <p style="margin:0 0 1.5rem;color:var(--text-secondary);font-size:15px;">Fotonizer Pro kostet €29/Mo – weniger als die meisten Fotografen allein für Calendly + PicDrop zusammen zahlen. Kostenlos starten, kein Kreditkarte.</p>
+  <p style="margin:0 0 1.5rem;color:var(--text-secondary);font-size:15px;">Fotonizer Pro kostet €35/Mo für Buchung, Galerie, Vertrag, Rechnung und Kundenportal in einem Tool. 14 Tage kostenlos testen.</p>
   <a href="/signup" style="display:inline-flex;align-items:center;gap:8px;background:#C4A47C;color:#1A1A18;font-weight:700;font-size:15px;padding:14px 32px;border-radius:14px;text-decoration:none;">
     Kostenlos testen →
   </a>
@@ -1299,6 +1299,129 @@ export const blogPosts: BlogPost[] = [
 <div style="background:var(--accent-muted);border:1px solid rgba(196,164,124,0.25);border-radius:16px;padding:1.5rem 2rem;margin:3rem 0;text-align:center;">
   <p style="margin:0 0 0.5rem;font-weight:700;font-size:1.1rem;color:var(--text-primary);">Du willst sehen, wie das in der Praxis aussieht?</p>
   <p style="margin:0 0 1.25rem;color:var(--text-secondary);">Fotonizer bietet genau das – eine Galerie-Lösung, die für Fotografen gebaut wurde, nicht für Büros. Kostenlos starten, keine Kreditkarte nötig.</p>
+  <a href="/signup" style="display:inline-flex;align-items:center;gap:0.5rem;background:#C4A47C;color:#fff;font-weight:700;font-size:0.95rem;padding:0.75rem 2rem;border-radius:12px;text-decoration:none;">
+    Kostenlos starten →
+  </a>
+</div>
+`,
+  },
+  {
+    slug: 'software-fuer-hochzeitsfotografen-ein-tool-statt-sechs',
+    title: 'Software für Hochzeitsfotografen: Ein Tool statt sechs (DSGVO-konform, Server in der EU)',
+    excerpt: 'Anfragen in WhatsApp, Vertrag als PDF, Rechnung in Word und am Ende ein WeTransfer-Link. So bekommst du Buchung, Vertrag, Kundenportal und Galerie in einem Tool aus Deutschland.',
+    date: '2026-12-04',
+    category: 'Workflow',
+    readTime: 6,
+    tags: [
+      'Software für Hochzeitsfotografen',
+      'CRM für Fotografen',
+      'Kundengalerie Hochzeit',
+      'Kundenportal Fotograf',
+      'Fotografen Software DSGVO',
+      'WeTransfer Alternative Fotograf',
+      'Vertrag online unterschreiben Fotograf',
+      'Buchungssystem Fotograf',
+      'Rechnungen Fotograf Kleinunternehmer',
+      'Hochzeitsfotograf Workflow',
+    ],
+    content: `
+<p style="font-size:1.15rem;line-height:1.8;color:var(--text-secondary);margin-bottom:2rem;">Ein Paar bucht dich für den wichtigsten Tag seines Lebens. Und dann bekommt es einen PDF-Vertrag, eine Word-Rechnung, den Treffpunkt per WhatsApp und am Ende einen Link, der nach sieben Tagen abläuft.</p>
+
+<p>Deine Fotos sind gut. Die Übergabe sollte es auch sein. In diesem Artikel zeige ich dir, wie du den ganzen Ablauf einer Hochzeit in <strong>einem</strong> Tool organisierst, von der ersten Anfrage bis zur fertigen Galerie.</p>
+
+<img src="/email/hero.jpg" alt="Fotonizer Hochzeitsgalerie auf Laptop und Handy" style="width:100%;display:block;border-radius:16px;margin:2rem 0;" loading="lazy" />
+
+<h2>Das Problem: sechs Tools für eine Hochzeit</h2>
+
+<p>So sieht der Alltag vieler Hochzeitsfotografen aus:</p>
+<ul>
+  <li>Anfragen kommen per Mail, Instagram-DM und WhatsApp.</li>
+  <li>Der Vertrag ist ein PDF: drucken, unterschreiben, scannen, zurückschicken.</li>
+  <li>Die Rechnung entsteht in Word, die Zahlung behältst du im Kopf.</li>
+  <li>Der Treffpunkt geht per Nachricht raus, die Route sucht das Paar selbst.</li>
+  <li>Die Fotos landen in einem Download-Link, der abläuft.</li>
+</ul>
+<p>Jedes Tool ist ein Ort, an dem etwas verloren geht. Und dein Paar sieht davon nur das Durcheinander.</p>
+
+<h2>1. Online-Galerien, die dein Paar gern weiterzeigt</h2>
+
+<img src="/email/grid.jpg" alt="Fotonizer Galerie mit Hochzeitsfotos im Mosaik-Layout" style="width:100%;display:block;border-radius:16px;margin:1.5rem 0;" loading="lazy" />
+
+<p>In Fotonizer bekommt jede Hochzeit eine eigene Galerie mit Titelbild und Passwortschutz. Du wählst aus 22 Designs (15 Farbthemen und 7 Layout-Vorlagen) und legst fest, was dein Paar darf:</p>
+<ul>
+  <li>Favoriten setzen und Bilder farbig markieren (grün, gelb, rot) für die Auswahl</li>
+  <li>Fotos kommentieren</li>
+  <li>Einzelbilder oder alles als ZIP herunterladen, oder Downloads ganz abschalten</li>
+  <li>Wasserzeichen, Ablaufdatum und ein eigenes Gäste-Passwort</li>
+  <li>Sets wie „Getting Ready“, „Trauung“, „Feier“ und auch Videos (MP4, MOV)</li>
+</ul>
+<p>Die öffentlichen Galerien werden über ein CDN ausgeliefert und öffnen in rund 0,2 Sekunden, auch auf dem Handy.</p>
+
+<h2>2. Ein Kundenportal statt 20 E-Mails</h2>
+
+<img src="/email/phones.jpg" alt="Fotonizer Kundenportal, Galerie und Vertrag auf drei Handys" style="width:100%;display:block;border-radius:16px;margin:1.5rem 0;" loading="lazy" />
+
+<p>Jedes Projekt hat ein privates Portal mit einem einzigen Link. Du schaltest frei, was dein Paar sehen soll:</p>
+<ul>
+  <li><strong>Vertrag</strong> zum Online-Unterschreiben</li>
+  <li><strong>Timeline</strong> für den Tag</li>
+  <li><strong>Treffpunkt</strong> mit Button „Route in Google Maps“</li>
+  <li><strong>Wetter</strong> für den Shooting-Tag</li>
+  <li><strong>Moodboard</strong> und <strong>Fragebogen</strong></li>
+  <li><strong>Rechnung</strong> und später die <strong>Galerie</strong></li>
+</ul>
+<p>Kein „Wo war nochmal der Link?“ mehr. Dein Paar findet alles an einem Ort.</p>
+
+<h2>3. Buchungen, die von selbst reinkommen</h2>
+
+<img src="/email/booking.jpg" alt="Fotonizer Buchungsseite mit Shooting-Paketen und freien Terminen" style="width:100%;display:block;border-radius:16px;margin:1.5rem 0;" loading="lazy" />
+
+<p>Du bekommst eine eigene Buchungsseite. Paare sehen deine Pakete und freie Termine und buchen selbst. Deine Verfügbarkeit legst du einmal fest, und der Google Kalender bleibt synchron. Anfragen aus deinen Formularen landen in einer Liste, und in der Pipeline siehst du jede Anfrage von „neu“ bis „gebucht“.</p>
+
+<h2>4. Verträge, Angebote und Rechnungen</h2>
+
+<ul>
+  <li><strong>Verträge</strong> aus Vorlagen, online unterschrieben, als PDF gespeichert.</li>
+  <li><strong>Angebote</strong>, bei denen das Paar Pakete und Extras selbst anklickt.</li>
+  <li><strong>Rechnungen</strong> mit automatischer Nummerierung, per E-Mail verschickt. Kleinunternehmer nach §19 UStG werden unterstützt.</li>
+</ul>
+
+<h2>5. Automationen, die dir Abende zurückgeben</h2>
+
+<ul>
+  <li>Erinnerungen an das Paar automatisch 7 und 2 Tage vor dem Shooting</li>
+  <li>E-Mail-Vorlagen mit Platzhaltern wie dem Namen des Paares, auch zeitgesteuert</li>
+  <li>Warnung, bevor eine Galerie abläuft</li>
+  <li>Eine Inbox für alle Kundengespräche</li>
+</ul>
+
+<h2>Made in Germany, Server in der EU, DSGVO-konform</h2>
+
+<p>Fotonizer wird in Berlin von Allan entwickelt, einem Fotografen, der selbst keine Lust mehr auf fünf Tools hatte. Die Server stehen in der EU, die Oberfläche ist komplett auf Deutsch (und Englisch), und deine Kundendaten bleiben DSGVO-konform in Europa.</p>
+
+<h2>Was kostet das?</h2>
+
+<div class="comparison-table">
+  <table>
+    <thead>
+      <tr><th>Plan</th><th>Preis pro Monat</th><th>Speicher</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Starter</td><td>€17</td><td>20 GB</td></tr>
+      <tr><td>Pro</td><td>€35</td><td>1 TB</td></tr>
+      <tr><td>Studio</td><td>€49</td><td>2 TB</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Bei jährlicher Zahlung sparst du 10 %. Alle Pläne kannst du 14 Tage kostenlos testen und jederzeit kündigen. Einen fairen Vergleich mit anderen Tools findest du unter <a href="/vergleich">fotonizer.com/vergleich</a>.</p>
+
+<h2>Fazit</h2>
+
+<p>Du musst nicht sechs Tools jonglieren, um deinem Paar ein Premium-Erlebnis zu geben. Leg deine nächste Hochzeit einmal in Fotonizer an und schick deinem Paar den Portal-Link. Du merkst schnell, wie viel ruhiger die Saison wird.</p>
+
+<div style="background:var(--accent-muted);border:1px solid rgba(196,164,124,0.25);border-radius:16px;padding:1.5rem 2rem;margin:3rem 0;text-align:center;">
+  <p style="margin:0 0 0.5rem;font-weight:700;font-size:1.1rem;color:var(--text-primary);">14 Tage kostenlos testen</p>
+  <p style="margin:0 0 1.25rem;color:var(--text-secondary);">Buchung, Vertrag, Kundenportal, Rechnung und Galerie in einem Tool. Made in Germany.</p>
   <a href="/signup" style="display:inline-flex;align-items:center;gap:0.5rem;background:#C4A47C;color:#fff;font-weight:700;font-size:0.95rem;padding:0.75rem 2rem;border-radius:12px;text-decoration:none;">
     Kostenlos starten →
   </a>
