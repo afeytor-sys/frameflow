@@ -230,7 +230,7 @@ export default function UpgradeModal({ isOpen, onClose, currentPlan, reason }: P
                 </div>
                 {billing === 'annual' && (
                   <p className={cn('text-[9.5px] mb-3', isPro ? 'text-white/35' : 'text-[#ABABAB]')}>
-                    €{annualPrice}/Jahr · –20%
+                    €{annualPrice}/Jahr · –10%
                   </p>
                 )}
                 {billing === 'monthly' && <div className="mb-3" />}

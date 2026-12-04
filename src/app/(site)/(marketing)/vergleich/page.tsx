@@ -382,7 +382,7 @@ export default function VergleichPage() {
         <section style={{ ...glass, padding: '96px 0 110px' }}>
           <div className="vg-pad" style={{ maxWidth: 740, margin: '0 auto', textAlign: 'center' }}>
             <h2 style={{ ...h2, marginBottom: 18 }}>Teste es mit deinem nächsten Kunden.</h2>
-            <p style={{ fontSize: 17, color: MUTED, marginBottom: 10 }}>Starter €17, Pro €29,99, Studio €69 pro Monat. Jährlich rund 20 % günstiger.</p>
+            <p style={{ fontSize: 17, color: MUTED, marginBottom: 10 }}>Starter €17, Pro €35, Studio €49 pro Monat. Jährlich 10 % günstiger.</p>
             <p style={{ fontSize: 17, color: MUTED, marginBottom: 36 }}>14 Tage kostenlos, jederzeit kündbar.</p>
             <Link href="/signup" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '15px 36px', borderRadius: 14, background: GOLD, fontSize: 15.5, fontWeight: 700, color: '#FFF', textDecoration: 'none', boxShadow: '0 8px 28px rgba(168,132,92,0.40)' }}>
               14 Tage kostenlos starten <ArrowRight size={16} />

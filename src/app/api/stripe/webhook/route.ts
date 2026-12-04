@@ -1,23 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { stripe } from '@/lib/stripe'
+import { stripe, planFromPriceId } from '@/lib/stripe'
 import { createClient } from '@/lib/supabase/server'
 import { Resend } from 'resend'
 import type Stripe from 'stripe'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
-
-// Map Stripe price IDs to plan names
-function planFromPriceId(priceId: string): string {
-  const prices: Record<string, string> = {
-    [process.env.STRIPE_PRICE_STARTER_MONTHLY || '']: 'starter',
-    [process.env.STRIPE_PRICE_STARTER_ANNUAL || '']: 'starter',
-    [process.env.STRIPE_PRICE_PRO_MONTHLY || '']: 'pro',
-    [process.env.STRIPE_PRICE_PRO_ANNUAL || '']: 'pro',
-    [process.env.STRIPE_PRICE_STUDIO_MONTHLY || '']: 'studio',
-    [process.env.STRIPE_PRICE_STUDIO_ANNUAL || '']: 'studio',
-  }
-  return prices[priceId] || 'free'
-}
 
 export async function POST(request: NextRequest) {
   const body = await request.text()

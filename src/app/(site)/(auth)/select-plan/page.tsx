@@ -18,7 +18,7 @@ const PLANS = [
     storage: '20 GB',
     description: 'Für wachsende Studios',
     monthly: 17,
-    annual: 163,
+    annual: 184,
     highlight: false,
     badge: null as string | null,
     studioExtras: null as string[] | null,
@@ -28,8 +28,8 @@ const PLANS = [
     name: 'Pro',
     storage: '1 TB',
     description: 'Für professionelle Fotografen',
-    monthly: 29.99,
-    annual: 288,
+    monthly: 35,
+    annual: 378,
     highlight: true,
     badge: 'Beliebteste Wahl',
     studioExtras: null,
@@ -39,8 +39,8 @@ const PLANS = [
     name: 'Studio',
     storage: '2 TB',
     description: 'Für Teams & Agenturen',
-    monthly: 69,
-    annual: 690,
+    monthly: 49,
+    annual: 529,
     highlight: false,
     badge: null,
     studioExtras: ['3 Fotografen-Accounts', 'Team-Verwaltung'],
@@ -181,7 +181,7 @@ export default function SelectPlanPage() {
               >
                 {b === 'monthly' ? 'Monatlich' : 'Jährlich'}
                 {b === 'annual' && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-[#3DBA6F] text-white">–20%</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-[#3DBA6F] text-white">–10%</span>
                 )}
               </button>
             ))}
@@ -242,7 +242,7 @@ export default function SelectPlanPage() {
                   </div>
                   {billing === 'annual' ? (
                     <p className={cn('text-[10.5px] mb-5', plan.highlight ? 'text-white/35' : 'text-[#ABABAB]')}>
-                      €{plan.annual}/Jahr · –20%
+                      €{plan.annual}/Jahr · –10%
                     </p>
                   ) : <div className="mb-5" />}
 

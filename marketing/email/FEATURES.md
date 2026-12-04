@@ -26,7 +26,7 @@ Only claim what is in this list. Re-check the path before using a feature in new
 | Push notifications (web push) and in-app notifications | `api/push`, `src/lib/webpush.ts` |
 | Made in Germany (Allan, Berlin), servers in the EU, fast (confirmed by Allan 2026-12-04; Vercel functions in Dublin `dub1`) | `vercel.json` |
 | Light and dark mode; German and English | `ThemeProvider.tsx`, `messages/de.json`, `messages/en.json` |
-| Plans (`src/components/marketing/PricingSection.tsx`): Starter €17 / 20 GB, Pro €29.99 / 1 TB, Studio €69 / 2 TB; annual ≈ 20 % off; 14-day free trial | |
+| Plans (`src/components/marketing/PricingSection.tsx`): Starter €17 / 20 GB, Pro €35 / 1 TB, Studio €49 / 2 TB (new prices from Dec 2026; Stripe prices must match); annual 10 % off (Starter €184, Pro €378, Studio €529 per year); 14-day free trial | |
 
 ## Do NOT claim (not found in code, or unverified)
 

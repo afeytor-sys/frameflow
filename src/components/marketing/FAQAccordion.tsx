@@ -28,7 +28,7 @@ const DEFAULT_ITEMS: FAQItem[] = [
   },
   {
     q: 'Kann ich meine eigene Domain verwenden?',
-    a: 'Custom domains are available in the Studio plan (€39/mo). This allows client portals to appear under your own domain, e.g. portal.yourstudio.com.',
+    a: 'Custom domains are available in the Studio plan (€49/mo). This allows client portals to appear under your own domain, e.g. portal.yourstudio.com.',
   },
   {
     q: 'How do I cancel?',

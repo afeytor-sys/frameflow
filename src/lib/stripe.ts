@@ -23,15 +23,45 @@ export const stripe = new Proxy({} as Stripe, {
   },
 })
 
-// Plan price IDs — set these in your .env.local after creating products in Stripe Dashboard
+// Plan price IDs used for NEW checkouts (live prices, created 2026-12-04).
+// Starter €17/mo · €184/yr, Pro €35/mo · €378/yr, Studio €49/mo · €529/yr (annual = 10% off).
+// Price IDs are not secret. Older prices stay valid for existing subscribers
+// and are still mapped to their plan in planFromPriceId() below.
 export const STRIPE_PRICES = {
-  starter_monthly: process.env.STRIPE_PRICE_STARTER_MONTHLY ?? '',
-  starter_annual: process.env.STRIPE_PRICE_STARTER_ANNUAL ?? '',
-  pro_monthly: process.env.STRIPE_PRICE_PRO_MONTHLY ?? '',
-  pro_annual: process.env.STRIPE_PRICE_PRO_ANNUAL ?? '',
-  studio_monthly: process.env.STRIPE_PRICE_STUDIO_MONTHLY ?? '',
-  studio_annual: process.env.STRIPE_PRICE_STUDIO_ANNUAL ?? '',
+  starter_monthly: 'price_1TDhM37cpOXMTqczPJz0onOB',
+  starter_annual: 'price_1Uiypo7cpOXMTqczVTqJeo5v',
+  pro_monthly: 'price_1Uiypo7cpOXMTqczmfeYyOyD',
+  pro_annual: 'price_1Uiypp7cpOXMTqczUXoUL0wz',
+  studio_monthly: 'price_1Uiypp7cpOXMTqczGdc9zbaf',
+  studio_annual: 'price_1Uiypp7cpOXMTqcz6fRjQFf5',
 } as const
+
+// Prices that existing subscribers may still be on (before 2026-12-04).
+const LEGACY_PRICES: Record<string, 'starter' | 'pro' | 'studio'> = {
+  price_1TZibC7cpOXMTqczz1KXBLXd: 'starter', // €163/yr
+  price_1TZibJ7cpOXMTqczX4MXsoHY: 'pro',     // €29.99/mo
+  price_1TZibK7cpOXMTqczk7TwnHYv: 'pro',     // €288/yr
+  price_1TDhM47cpOXMTqcz5BeUPSyQ: 'studio',  // €69/mo
+  price_1TDhM47cpOXMTqczn9OzC7AS: 'studio',  // €690/yr
+}
+
+// Map any Stripe price ID (current, legacy or from env) to a plan name.
+export function planFromPriceId(priceId: string | undefined): 'free' | 'starter' | 'pro' | 'studio' {
+  if (!priceId) return 'free'
+  for (const [key, id] of Object.entries(STRIPE_PRICES)) {
+    if (id === priceId) return key.split('_')[0] as 'starter' | 'pro' | 'studio'
+  }
+  if (LEGACY_PRICES[priceId]) return LEGACY_PRICES[priceId]
+  const envMap: Record<string, 'starter' | 'pro' | 'studio'> = {
+    [process.env.STRIPE_PRICE_STARTER_MONTHLY || '-']: 'starter',
+    [process.env.STRIPE_PRICE_STARTER_ANNUAL || '-']: 'starter',
+    [process.env.STRIPE_PRICE_PRO_MONTHLY || '-']: 'pro',
+    [process.env.STRIPE_PRICE_PRO_ANNUAL || '-']: 'pro',
+    [process.env.STRIPE_PRICE_STUDIO_MONTHLY || '-']: 'studio',
+    [process.env.STRIPE_PRICE_STUDIO_ANNUAL || '-']: 'studio',
+  }
+  return envMap[priceId] || 'free'
+}
 
 export type PlanKey = 'free' | 'starter' | 'pro' | 'studio'
 
@@ -148,14 +178,14 @@ export const PLAN_LIMITS: Record<PlanKey, PlanLimits> = {
 }
 
 // ── Display prices (monthly, in €) ───────────────────────────────────────────
-// Starter: €17/month · €163/year (~20% off)
-// Pro:     €29.99/month · €288/year (~20% off)
-// Studio:  €69/month · €690/year
+// Starter: €17/month · €184/year (10% off)
+// Pro:     €35/month · €378/year (10% off)
+// Studio:  €49/month · €529/year (10% off)
 export const PLAN_DISPLAY = {
   free:    { name: 'Free',    price: 0,     annualPrice: 0,   color: '#6B6B6B' },
-  starter: { name: 'Starter', price: 17,    annualPrice: 163, color: '#C8A882' },
-  pro:     { name: 'Pro',     price: 29.99, annualPrice: 288, color: '#1A1A1A' },
-  studio:  { name: 'Studio',  price: 69,    annualPrice: 690, color: '#0F0F0F' },
+  starter: { name: 'Starter', price: 17,    annualPrice: 184, color: '#C8A882' },
+  pro:     { name: 'Pro',     price: 35,    annualPrice: 378, color: '#1A1A1A' },
+  studio:  { name: 'Studio',  price: 49,    annualPrice: 529, color: '#0F0F0F' },
 }
 
 // Storage labels per plan (used in pricing UI)
