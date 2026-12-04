@@ -18,15 +18,23 @@ Passwortseite mit deinem Titelbild, Fotos ohne Beschnitt, Favoriten und Farbmark
 UNTERSCHRIEBEN, BEVOR DER KAFFEE KALT IST
 Vertragsvorlagen mit Online-Signatur, Angebote mit Paketauswahl und Rechnungen mit automatischer Nummer, auf Wunsch mit §19-UStG-Hinweis.
 
-AUSSERDEM DRIN
-- Online-Buchung mit Sync mit Google Kalender
-- Kundenportal pro Projekt: Galerie, Vertrag, Rechnung, Fragebogen, Ablaufplan, Moodboard
-- Anfrageformulare und Fragebögen
-- Inbox mit allen Kundengesprächen
-- E-Mail-Vorlagen und Automationen
-- Shop für Prints und Extras mit Gutscheincodes
-- Auswertungen: Umsatz, offene Rechnungen, Konversion
-- Made in Germany: Server in der EU, DSGVO-konform, Hell- und Dunkelmodus, Deutsch und Englisch
+ALLES INKLUSIVE, IN JEDEM TARIF
+- Buchungsverwaltung: Buchungstypen mit Preis, Dauer und freien Zeiten, eigene Buchungsseite, Anfragen bestätigen, Sync mit Google Kalender.
+- Projekte mit voller Kontrolle: Pro Shooting alles auf einen Blick: Buchung, Vertrag, Galerie, Rechnung, Fragebogen, E-Mails und Notizen.
+- Kundenportal: Ein privater Link pro Kunde: Ablaufplan, Vertrag, Rechnung, Fragebogen, Moodboard und Galerie.
+- Treffpunkt mit Google Maps: Dein Kunde sieht den genauen Treffpunkt und startet die Route direkt in Google Maps. Dazu das Wetter am Shooting-Tag.
+- 22 Premium-Galerie-Designs: 15 Farbstile und 7 Layout-Presets (Editorial, Luxury, Magazin, Romantic …), Titelbild mit Fokuspunkt, 26 fertige Set-Namen.
+- Bildauswahl & Downloads: Favoriten, Farbmarkierungen, Kommentare, ZIP-Download, Wasserzeichen, Gast-Passwort und Ablaufdatum.
+- Verträge mit E-Signatur: Vertragsvorlagen, Online-Unterschrift und PDF für beide Seiten.
+- Rechnungen: Automatische Rechnungsnummer, Versand per E-Mail, §19-UStG-Hinweis für Kleinunternehmer, offene Beträge im Blick.
+- Angebote & Kostenvoranschläge: Interaktive Angebote, bei denen der Kunde sein Paket selbst wählt und online annimmt.
+- Formulare & Fragebögen: Anfrageformulare für deine Website und Fragebögen vor dem Shooting. Jede Anfrage landet in deiner Pipeline.
+- CRM & Pipeline: Alle Kunden und Leads mit Status, von der ersten Anfrage bis zur fertigen Galerie.
+- Inbox: Alle Kundengespräche an einem Ort statt in zehn Mail-Threads.
+- E-Mail-Vorlagen: Einmal schreiben, immer wieder senden, mit Platzhaltern für Namen, Datum und Links. Mails planen und sehen, wer sie geöffnet hat.
+- Automationen: Shooting-Erinnerungen 7 und 2 Tage vorher, geplante Mails, Hinweis bevor eine Galerie abläuft.
+- Shop für Prints: Produkte zur Galerie mit Varianten, Extras und Gutscheincodes.
+- Auswertungen & Benachrichtigungen: Umsatz, offene Rechnungen, Konversion. Push-Nachricht, sobald eine neue Anfrage kommt. Hell- und Dunkelmodus.
 
 EHRLICHER VERGLEICH: Fotonizer vs. HoneyBook, Dubsado, Pixieset & Co.
 https://fotonizer.com/vergleich?utm_source=email&utm_medium=email&utm_campaign=2026-12-vergleich&utm_content=vergleich

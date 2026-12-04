@@ -18,6 +18,9 @@ Only claim what is in this list. Re-check the path before using a feature in new
 | Automations: shoot reminders (7 days / 2 days before), scheduled emails, gallery expiry warnings | `dashboard/automations`, `api/cron/*` |
 | Client portal per project (`/client/[token]`): gallery, contract, invoice, questionnaire, timeline, moodboard | `src/app/(site)/client/[token]/*`, `api/moodboard` |
 | Online galleries: password screen with cover photo, guest password, download on/off, watermark, expiry date, colour tags (green/yellow/red) for selection, favourites, photo comments, ZIP download, per-photo download log, video upload (MP4/MOV), HEIC support, sections/sets, 26 preset set names, cover focus point, gallery styles, CDN-cached (opens in ~0.1–0.2 s) | `src/app/(gallery)/gallery/[token]`, `components/dashboard/GalleryTab.tsx`, `api/galleries/*`, `api/photos/*` |
+| Client portal sections (toggle per project): contract, gallery, timeline, Treffpunkt with "Route in Google Maps", weather for the shoot day, moodboard, questionnaire, invoice | `components/dashboard/PortalSettingsTab.tsx`, `src/app/(site)/client/[token]/page.tsx` |
+| Projects with tabs: overview, booking, contract, gallery, invoice, questionnaire, emails, notes, portal | `components/dashboard/ProjectTabs.tsx` |
+| 22 gallery designs: 15 colour themes (Classic White … Nordic) + 7 layout presets (Editorial Serif, Modern Minimal, Timeless Luxury, Fashion Magazine, Documentary, Soft Romantic, Bold Contemporary) | `src/lib/galleryThemes.ts` |
 | Store: products linked to a gallery, variants, extras, coupon codes, orders paid by bank transfer with a payment reference (`/s/[photographerSlug]/[productSlug]`) | `dashboard/store`, `src/lib/store.ts` |
 | Analytics: revenue, open invoices, conversion | `dashboard/analytics` |
 | Push notifications (web push) and in-app notifications | `api/push`, `src/lib/webpush.ts` |
