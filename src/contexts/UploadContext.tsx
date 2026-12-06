@@ -23,6 +23,29 @@ const TIMEOUT = {
   smallPut:       120_000,  // 2min — < 5 MB file
 } as const
 
+/**
+ * PUT a body to a presigned URL, reporting bytes sent as they go. fetch() has
+ * no upload progress, so without this the bar only moved when a whole photo
+ * (or a whole 10 MB part) had finished, and looked frozen on big files.
+ */
+function putWithProgress(
+  url: string,
+  body: Blob,
+  timeoutMs: number,
+  onProgress: (loaded: number) => void,
+): Promise<{ status: number; etag: string | null }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', url)
+    xhr.timeout = timeoutMs
+    xhr.upload.onprogress = e => onProgress(e.loaded)
+    xhr.onload = () => resolve({ status: xhr.status, etag: xhr.getResponseHeader('ETag') })
+    xhr.onerror = () => reject(new Error('Network error during upload'))
+    xhr.ontimeout = () => reject(new DOMException('The operation timed out.', 'TimeoutError'))
+    xhr.send(body)
+  })
+}
+
 // ── Display helpers ──────────────────────────────────────────────────────────
 
 function fmtSpeed(bps: number): string {
@@ -92,7 +115,7 @@ interface UploadJob {
   label: string
   // UX fields added for the banner
   bytesTotal: number     // sum of all file sizes in this batch
-  bytesDone: number      // bytes of successfully uploaded files
+  bytesDone: number      // bytes sent so far, updated live while files upload
   speed: number          // rolling bytes/sec over a 20-s window
   startedAt: number      // Date.now() when addJob was called
   currentFile: string    // filename currently in-flight (last started)
@@ -209,11 +232,36 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     delete speedSamples.current[jobId]
   }, [])
 
-  const tickDone = useCallback((jobId: string, fileSize: number) => {
-    const speed = pushSpeedSample(jobId, fileSize)
+  // Bytes sent arrive many times a second from every upload in flight; they
+  // are summed here and written to state at most four times a second.
+  const pendingBytes = useRef<Record<string, number>>({})
+  const bytesTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const flushBytes = useCallback(() => {
+    bytesTimer.current = null
+    const pending = pendingBytes.current
+    pendingBytes.current = {}
+    const speeds: Record<string, number> = {}
+    for (const [jobId, bytes] of Object.entries(pending)) {
+      if (bytes > 0) speeds[jobId] = pushSpeedSample(jobId, bytes)
+    }
+    setJobs(prev => prev.map(j => {
+      const bytes = pending[j.id]
+      if (!bytes) return j
+      return { ...j, bytesDone: Math.max(0, j.bytesDone + bytes), speed: speeds[j.id] ?? j.speed }
+    }))
+  }, [])
+
+  const addBytes = useCallback((jobId: string, bytes: number) => {
+    if (bytes === 0) return
+    pendingBytes.current[jobId] = (pendingBytes.current[jobId] ?? 0) + bytes
+    if (!bytesTimer.current) bytesTimer.current = setTimeout(flushBytes, 250)
+  }, [flushBytes])
+
+  const tickDone = useCallback((jobId: string) => {
     setJobs(prev => prev.map(j => {
       if (j.id !== jobId) return j
-      const u = { ...j, done: j.done + 1, bytesDone: j.bytesDone + fileSize, speed }
+      const u = { ...j, done: j.done + 1 }
       if (u.done + u.failed >= u.total) {
         // Smart dismiss: never auto-close if failures; longer for big/slow batches
         const durationMs = Date.now() - u.startedAt
@@ -261,7 +309,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   // ── Upload helpers ───────────────────────────────────────────────────────
 
   /** Small files (< 5 MB): single presigned PUT */
-  const uploadSmall = async (file: File, galleryId: string): Promise<{ publicUrl: string }> => {
+  const uploadSmall = async (file: File, galleryId: string, onLoaded: (loaded: number) => void): Promise<{ publicUrl: string }> => {
     const presignRes = await fetch('/api/photos/presign', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -283,12 +331,8 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     }
     const { presignedUrl, publicUrl } = await presignRes.json()
 
-    const putRes = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: file,
-      signal: AbortSignal.timeout(TIMEOUT.smallPut),
-    })
-    if (!putRes.ok) {
+    const putRes = await putWithProgress(presignedUrl, file, TIMEOUT.smallPut, onLoaded)
+    if (putRes.status < 200 || putRes.status >= 300) {
       throw new UploadError(`R2 PUT failed (${putRes.status})`, 'R2 presigned PUT', putRes.status)
     }
 
@@ -300,7 +344,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
    * File is sliced into 10 MB chunks and each is uploaded independently —
    * only one 10 MB slice is held in memory at a time.
    */
-  const uploadLarge = async (file: File, galleryId: string): Promise<{ publicUrl: string }> => {
+  const uploadLarge = async (file: File, galleryId: string, onLoaded: (loaded: number) => void): Promise<{ publicUrl: string }> => {
     // 1. Init: get uploadId + presigned URL per part
     const initRes = await fetch('/api/photos/multipart-init', {
       method: 'POST',
@@ -333,19 +377,15 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         if (attempt > 0) await sleep(1000 * Math.pow(2, attempt - 1))
         try {
-          const res = await fetch(partUrls[i], {
-            method: 'PUT',
-            body: chunk,
-            signal: AbortSignal.timeout(TIMEOUT.chunkPut),
-          })
-          if (!res.ok) {
+          const res = await putWithProgress(partUrls[i], chunk, TIMEOUT.chunkPut, loaded => onLoaded(start + loaded))
+          if (res.status < 200 || res.status >= 300) {
             throw new UploadError(
               `Part ${i + 1} upload failed (${res.status})`,
               `R2 multipart part ${i + 1}`,
               res.status,
             )
           }
-          const etag = res.headers.get('ETag') ?? res.headers.get('etag') ?? ''
+          const etag = res.etag ?? ''
           if (!etag) {
             throw new UploadError(
               `Part ${i + 1}: R2 returned no ETag`,
@@ -404,6 +444,12 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         setCurrentFile(jobId, file.name)
         const startedAt = Date.now()
         const strategy: 'small' | 'large' = file.size >= LARGE_FILE ? 'large' : 'small'
+        // Bytes of this file already counted in the job; a retry starts over.
+        let reported = 0
+        const report = (loaded: number) => {
+          const delta = Math.min(Math.max(loaded, 0), file.size) - reported
+          if (delta !== 0) { reported += delta; addBytes(jobId, delta) }
+        }
         let lastErr: unknown
         let attemptsUsed = 0
 
@@ -412,9 +458,10 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           if (attempt > 0) await sleep(1000 * Math.pow(2, attempt - 1))
           try {
             // Choose strategy based on file size
+            report(0)
             const { publicUrl } = strategy === 'large'
-              ? await uploadLarge(file, galleryId)
-              : await uploadSmall(file, galleryId)
+              ? await uploadLarge(file, galleryId, report)
+              : await uploadSmall(file, galleryId, report)
 
             // Delete old photo if replacing. If this fails (and isn't just
             // "already gone" from a previous attempt), abort instead of
@@ -482,7 +529,8 @@ export function UploadProvider({ children }: { children: ReactNode }) {
 
             const uploaded = photo as UploadedPhoto
             uploadedPhotos.push(uploaded)
-            tickDone(jobId, file.size)
+            report(file.size)
+            tickDone(jobId)
             try { onFileDone?.(file.name, uploaded) } catch {}
             return // success
           } catch (err) {
@@ -514,6 +562,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         console.error('raw error :', lastErr)
         console.groupEnd()
 
+        report(0)
         tickFailed(jobId, { filename: file.name, error: msg })
         try { onFileError?.(file.name, msg) } catch {}
       }
@@ -533,7 +582,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
 
     isProcessing.current = false
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tickDone, tickFailed, setCurrentFile])
+  }, [tickDone, tickFailed, setCurrentFile, addBytes])
 
   const enqueueFiles = useCallback((files: File[], config: EnqueueConfig) => {
     if (files.length === 0) return
@@ -559,7 +608,10 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           {jobs.map(job => {
             const processed  = job.done + job.failed
             const finished   = processed >= job.total
-            const pct        = job.total > 0 ? Math.round((processed / job.total) * 100) : 0
+            // By bytes sent, so the bar moves while big photos are still going up.
+            const pct        = finished ? 100
+              : job.bytesTotal > 0 ? Math.min(99, Math.floor((job.bytesDone / job.bytesTotal) * 100))
+              : job.total > 0 ? Math.round((processed / job.total) * 100) : 0
             const hasFail    = job.failed > 0
             const durationMs = finished ? (Date.now() - job.startedAt) : 0
             const avgSpeed   = durationMs > 0 ? job.bytesDone / (durationMs / 1000) : 0

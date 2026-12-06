@@ -19,7 +19,7 @@
 
 import { useState, useCallback, useRef, useEffect, startTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Upload, X, AlertCircle, RefreshCw } from 'lucide-react'
+import { Upload, X, AlertCircle, RefreshCw, Loader2 } from 'lucide-react'
 import { cn, formatFileSize } from '@/lib/utils'
 import toast from 'react-hot-toast'
 import { useUpload } from '@/contexts/UploadContext'
@@ -29,10 +29,38 @@ import type { UploadedPhoto } from '@/contexts/UploadContext'
 // This covers HEIC on Windows, HEIF on older Android, and some RAW formats.
 const ACCEPTED_EXTS = /\.(jpe?g|png|webp|gif|heic|heif|tiff?|avif|bmp|mp4|mov|m4v|webm)$/i
 
+// Tiles shown while uploading; the rest of a big batch is counted only.
+const PREVIEW_LIMIT = 20
+
+/**
+ * A small preview of a photo. Showing the original file as an <img> made the
+ * browser decode up to 20 full-size photos at once (tens of MB each), which
+ * kept the disk busy and froze the page before any progress appeared.
+ * Returns '' when the browser cannot read the format (e.g. HEIC in Chrome).
+ */
+async function makeThumb(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) return ''
+  try {
+    const bitmap = await createImageBitmap(file, { resizeWidth: 160, resizeQuality: 'low' })
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.7))
+    return blob ? URL.createObjectURL(blob) : ''
+  } catch {
+    return ''
+  }
+}
+
 interface LocalFile {
   id: string          // local UI id
   filename: string
+  /** Small preview (blob URL), '' until made or when the format can't be previewed. */
   previewUrl: string
+  /** Shown as a tile in the grid (the first PREVIEW_LIMIT files of a batch). */
+  tile: boolean
   status: 'pending' | 'uploading' | 'done' | 'error'
   error?: string
 }
@@ -62,6 +90,9 @@ export default function PhotoUploader({
 }: Props) {
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
   const [isDragging, setIsDragging] = useState(false)
+  // Files being checked (storage, duplicates) before their upload starts.
+  // Shown right away so dropping photos never looks like nothing happened.
+  const [preparing, setPreparing] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
   // Keeps File objects alive for retry — key is filename, last write wins for dupes
@@ -85,6 +116,16 @@ export default function PhotoUploader({
 
   const uploadFiles = useCallback(async (imageFiles: File[]) => {
     if (imageFiles.length === 0) return
+    setPreparing(imageFiles.length)
+    try {
+      await prepareAndUpload(imageFiles)
+    } finally {
+      if (mountedRef.current) setPreparing(0)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [galleryId, galleryTitle, sectionId, enqueueFiles, onUploadComplete, canUploadFile, maxStorageBytes, storageUsedBytes, onStorageLimitReached, photographerId])
+
+  const prepareAndUpload = async (imageFiles: File[]) => {
 
     // ── 1. Storage limit check ───────────────────────────────────────────────
     const allowed: File[] = []
@@ -159,14 +200,12 @@ export default function PhotoUploader({
       .from('photos').select('*', { count: 'exact', head: true }).eq('gallery_id', galleryId)
     const initialOrder = count || 0
 
-    // ── 5. Add local preview thumbnails ─────────────────────────────────────
-    // Only create blob URLs for the first 20 files — decoding hundreds of large
-    // JPEGs simultaneously crashes the browser tab.
-    const PREVIEW_LIMIT = 20
+    // ── 5. Add local tiles (previews are made after the upload starts) ──────
     const newLocalFiles: LocalFile[] = filesToUpload.map((file, i) => ({
       id: `${Date.now()}-${Math.random()}`,
       filename: file.name,
-      previewUrl: i < PREVIEW_LIMIT ? URL.createObjectURL(file) : '',
+      previewUrl: '',
+      tile: i < PREVIEW_LIMIT,
       status: 'pending',
     }))
     if (mountedRef.current) setLocalFiles(prev => [...prev, ...newLocalFiles])
@@ -218,7 +257,17 @@ export default function PhotoUploader({
         }
       },
     })
-  }, [galleryId, galleryTitle, sectionId, enqueueFiles, onUploadComplete, canUploadFile, maxStorageBytes, storageUsedBytes, onStorageLimitReached, photographerId])
+
+    // ── 8. Small previews, one at a time, so they never compete with the
+    //       upload for disk and memory all at once ───────────────────────────
+    for (let i = 0; i < newLocalFiles.length && i < PREVIEW_LIMIT; i++) {
+      const url = await makeThumb(filesToUpload[i])
+      if (!url) continue
+      if (!mountedRef.current) { URL.revokeObjectURL(url); return }
+      const id = newLocalFiles[i].id
+      setLocalFiles(prev => prev.map(f => f.id === id ? { ...f, previewUrl: url } : f))
+    }
+  }
 
   const addFiles = useCallback((newFiles: FileList | File[]) => {
     const imageFiles = Array.from(newFiles).filter(f =>
@@ -390,6 +439,16 @@ export default function PhotoUploader({
         </p>
       </div>
 
+      {/* Checks before the upload starts (storage, duplicates) */}
+      {preparing > 0 && (
+        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[12.5px] font-medium"
+          style={{ background: 'rgba(200,168,130,0.10)', border: '1px solid rgba(200,168,130,0.30)', color: 'var(--text-primary, #1A1A1A)' }}
+          role="status" aria-live="polite">
+          <Loader2 className="w-3.5 h-3.5 animate-spin flex-shrink-0" style={{ color: '#C8A882' }} />
+          {preparing} {preparing === 1 ? 'Foto wird' : 'Fotos werden'} vorbereitet…
+        </div>
+      )}
+
       {/* Local preview thumbnails */}
       {localFiles.length > 0 && (
         <div className="space-y-3">
@@ -430,13 +489,16 @@ export default function PhotoUploader({
           )}
 
           <div className="grid grid-cols-10 sm:grid-cols-12 md:grid-cols-14 lg:grid-cols-16 gap-1">
-            {localFiles.filter(f => f.previewUrl).map(f => (
-              <div key={f.id} className="relative aspect-square overflow-hidden rounded group" style={{ borderRadius: 3 }}>
-                <img
-                  src={f.previewUrl}
-                  alt={f.filename}
-                  className="w-full h-full object-cover"
-                />
+            {localFiles.filter(f => f.tile).map(f => (
+              <div key={f.id} className="relative aspect-square overflow-hidden rounded group" style={{ borderRadius: 3, background: 'var(--bg-hover, #E8E8E4)' }} title={f.filename}>
+                {f.previewUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={f.previewUrl}
+                    alt={f.filename}
+                    className="w-full h-full object-cover"
+                  />
+                )}
 
                 {/* Pending / uploading overlay */}
                 {(f.status === 'pending' || f.status === 'uploading') && (
