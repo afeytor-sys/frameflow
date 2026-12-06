@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Pencil, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -24,7 +24,6 @@ const UI = {
 export default function ProjectTitleEditor({ projectId, title, clientToken, customSlug }: Props) {
   const ui = UI[useLocale()]
   const router = useRouter()
-  const inputRef = useRef<HTMLInputElement>(null)
   const [current, setCurrent] = useState(title)
   const [draft, setDraft] = useState(title)
   const [editing, setEditing] = useState(false)
@@ -33,7 +32,6 @@ export default function ProjectTitleEditor({ projectId, title, clientToken, cust
   const start = () => {
     setDraft(current)
     setEditing(true)
-    requestAnimationFrame(() => inputRef.current?.select())
   }
 
   const cancel = () => {
@@ -74,7 +72,8 @@ export default function ProjectTitleEditor({ projectId, title, clientToken, cust
     return (
       <div className="flex items-center gap-1.5 min-w-0 flex-1" style={{ maxWidth: 520 }}>
         <input
-          ref={inputRef}
+          autoFocus
+          onFocus={e => e.currentTarget.select()}
           value={draft}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => {
