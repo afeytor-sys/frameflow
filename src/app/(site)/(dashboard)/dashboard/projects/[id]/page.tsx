@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, Mail, User, CalendarDays, MapPin, Heart } from
 import ProjectTabs from '@/components/dashboard/ProjectTabs'
 import QRCodeModal from '@/components/dashboard/QRCodeModal'
 import SlugEditor from '@/components/dashboard/SlugEditor'
+import ProjectTitleEditor from '@/components/dashboard/ProjectTitleEditor'
 import DeleteProjectButton from '@/components/dashboard/DeleteProjectButton'
 import SendPortalEmailButton from '@/components/dashboard/SendPortalEmailButton'
 import { getAuthUser } from '@/lib/supabase/auth'
@@ -104,12 +105,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1
-                  className="font-display text-[22px] font-black leading-tight"
-                  style={{ color: 'var(--text-primary)', letterSpacing: '-0.03em' }}
-                >
-                  {project.title}
-                </h1>
+                <ProjectTitleEditor
+                  projectId={project.id}
+                  title={project.title}
+                  clientToken={project.client_token}
+                  customSlug={project.custom_slug}
+                />
                 <span
                   className="px-2.5 py-0.5 rounded-full text-[11px] font-bold flex-shrink-0"
                   style={{ background: statusStyle.bg, color: statusStyle.text }}
