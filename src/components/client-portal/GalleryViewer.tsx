@@ -883,11 +883,15 @@ export default function GalleryViewer({
   }, [supabase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Download ─────────────────────────────────────────────────────
+  // The last email typed is remembered only to prefill the field; the email is
+  // asked once per visit (sessionStorage) so each visitor says who they are.
   const LS_PHOTO_EMAIL = 'ff_client_email'
+  const SS_PHOTO_EMAIL = 'ff_photo_dl_email'
 
   const executePhotoDownload = useCallback(async (photo: Photo, email: string) => {
     try {
       localStorage.setItem(LS_PHOTO_EMAIL, email)
+      sessionStorage.setItem(SS_PHOTO_EMAIL, email)
       const a = document.createElement('a')
       a.href = `/api/photos/${photo.id}/download`
       a.download = photo.filename
@@ -897,17 +901,16 @@ export default function GalleryViewer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, photo_id: photo.id, filename: photo.filename }),
       }).catch(() => {})
-      try { await supabase.rpc('increment_photo_download_count', { gallery_id: galleryId }) } catch {}
       notifyPhotographer(galleryId, 'photo_downloaded', clientName || 'Visitante', photo.filename)
     } catch { toast.error('Download fehlgeschlagen') }
   }, [galleryId, clientName, supabase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const downloadPhoto = useCallback((photo: Photo) => {
-    const storedEmail = clientEmail || localStorage.getItem(LS_PHOTO_EMAIL) || ''
-    if (storedEmail) {
-      executePhotoDownload(photo, storedEmail)
+    const visitEmail = sessionStorage.getItem(SS_PHOTO_EMAIL) || ''
+    if (visitEmail) {
+      executePhotoDownload(photo, visitEmail)
     } else {
-      setPhotoEmailInput('')
+      setPhotoEmailInput(localStorage.getItem(LS_PHOTO_EMAIL) || clientEmail || '')
       setPhotoEmailModal(photo)
     }
   }, [clientEmail, executePhotoDownload])

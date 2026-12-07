@@ -34,5 +34,10 @@ export async function POST(
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
+  // Count it here, next to the log entry, so the counter and the activity
+  // list always agree.
+  const { error: countErr } = await supabase.rpc('increment_photo_download_count', { gallery_id: galleryId })
+  if (countErr) console.error('[log-photo-download] count', countErr)
+
   return NextResponse.json({ ok: true })
 }
