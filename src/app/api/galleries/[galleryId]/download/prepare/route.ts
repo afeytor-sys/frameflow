@@ -154,29 +154,22 @@ export async function POST(
     return Response.json({ jobId: activeJob.id, downloadToken, reused: true })
   }
 
-  // ── 3. Stuck job — processing > 10 min with no result → resume it ────────
-  // The worker's resume logic will skip already-completed parts and continue
-  // from where it left off, so no work is duplicated.
-  const { data: stuckJob } = await service
+  // ── 3. Stuck jobs — pending/processing > 10 min with no result → retire ──
+  // Resuming one does not work: the CF Worker skips a job whose parts already
+  // exist and never re-queues the unfinished ones (e.g. after the ZIP server
+  // restarted mid-job), so the job would sit in 'processing' forever. Mark
+  // them failed and build a fresh job below.
+  const { data: stuckJobs } = await service
     .from('gallery_download_jobs')
-    .select('id, parts')
+    .update({ status: 'failed', error: 'stuck — replaced by a fresh job' })
     .eq('gallery_id', galleryId)
     .eq('is_guest', isGuest)
-    .eq('status', 'processing')
-    .gt('expires_at', now)
+    .in('status', ['pending', 'processing'])
     .lt('created_at', stuckCutoff)   // older than 10 min → stuck
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+    .select('id')
 
-  if (stuckJob) {
-    console.log(`[prepare] resuming stuck job ${stuckJob.id} — ${Array.isArray(stuckJob.parts) ? stuckJob.parts.length : 0} parts already done`)
-    await service
-      .from('gallery_download_jobs')
-      .update({ status: 'pending', email, download_token: downloadToken, token_expires_at: tokenExpiresAt })
-      .eq('id', stuckJob.id)
-    waitUntil(triggerWorker(stuckJob.id))
-    return Response.json({ jobId: stuckJob.id, downloadToken, resumed: true })
+  if (stuckJobs?.length) {
+    console.log(`[prepare] retired ${stuckJobs.length} stuck job(s): ${stuckJobs.map(j => j.id).join(', ')}`)
   }
 
   // ── 4. No usable job → create fresh ──────────────────────────────────────
