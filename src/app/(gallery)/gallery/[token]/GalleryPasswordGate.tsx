@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 
 /** What the password screen shows: the gallery's cover, title and typography. */
@@ -20,101 +21,92 @@ export interface GateCover {
   titleTracking: string
 }
 
-// ── Single-password mode ─────────────────────────────────────────────────────
-interface SingleProps {
-  password: string
+interface Props {
+  galleryId: string
   cover?: GateCover
-  children: React.ReactNode
-  guestPassword?: never
-  publicContent?: never
-  allContent?: never
+  /** Both a Kunden- and a Gast-Passwort are set (shows the hint below the field). */
+  dual?: boolean
+  /**
+   * Set by the server once the visitor's access cookie is valid; the gallery
+   * then arrives as children. The password itself is only ever checked by
+   * /api/galleries/[id]/unlock, never in the browser.
+   */
+  unlocked: boolean
+  children?: React.ReactNode
 }
 
-// ── Two-password mode (Kunden + Gast) ────────────────────────────────────────
-// Both photo sets are pre-rendered server-side as ReactNode and passed as props.
-interface DualProps {
-  cover?: GateCover
-  password: string          // Kunden-Password → full access (all photos)
-  guestPassword: string     // Gast-Password   → limited access (no private photos)
-  publicContent: React.ReactNode   // pre-rendered JSX for public photos
-  allContent: React.ReactNode      // pre-rendered JSX for all photos
-  children?: never
+type GateError = 'wrong' | 'rate' | 'failed' | null
+
+const ERROR_TEXT: Record<Exclude<GateError, null>, string> = {
+  wrong: 'Das Passwort stimmt leider nicht.',
+  rate: 'Zu viele Versuche. Bitte warte ein paar Minuten.',
+  failed: 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
 }
 
-type Props = SingleProps | DualProps
-
-export default function GalleryPasswordGate(props: Props) {
-  const isDual = 'guestPassword' in props && !!props.guestPassword
-
-  const [unlocked, setUnlocked] = useState(false)
-  const [unlockedContent, setUnlockedContent] = useState<React.ReactNode>(null)
+export default function GalleryPasswordGate({ galleryId, cover, dual = false, unlocked, children }: Props) {
+  const router = useRouter()
+  const [refreshing, startRefresh] = useTransition()
   const [input, setInput] = useState('')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<GateError>(null)
   const [showPw, setShowPw] = useState(false)
-  const [checking, setChecking] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  // The password was accepted and the gallery is being loaded
+  const [awaitingGallery, setAwaitingGallery] = useState(false)
   // Keeps the password screen on top for a moment after unlocking, so it can fade away
   const [leaving, setLeaving] = useState(false)
   const [shake, setShake] = useState(0)
   const [coverLoaded, setCoverLoaded] = useState(false)
 
-  useEffect(() => {
-    if (isDual) {
-      const dp = props as DualProps
-      const kundenKey = `gallery_pw_${btoa(dp.password)}`
-      const gastKey   = `gallery_pw_${btoa(dp.guestPassword)}`
-      if (sessionStorage.getItem(kundenKey) === '1') {
-        setUnlockedContent(dp.allContent)
-        setUnlocked(true)
-      } else if (sessionStorage.getItem(gastKey) === '1') {
-        setUnlockedContent(dp.publicContent)
-        setUnlocked(true)
-      }
-    } else {
-      const sp = props as SingleProps
-      const key = `gallery_pw_${btoa(sp.password)}`
-      if (sessionStorage.getItem(key) === '1') setUnlocked(true)
-    }
-    setChecking(false)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const fail = (kind: Exclude<GateError, null>) => {
+    setError(kind)
+    setInput('')
+    setShake(n => n + 1)
+  }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const trimmed = input.trim()
-
-    if (isDual) {
-      const dp = props as DualProps
-      if (trimmed === dp.password.trim()) {
-        sessionStorage.setItem(`gallery_pw_${btoa(dp.password)}`, '1')
-        setUnlockedContent(dp.allContent)
-        setUnlocked(true)
-        setError(false)
-        setLeaving(true)
-      } else if (trimmed === dp.guestPassword.trim()) {
-        sessionStorage.setItem(`gallery_pw_${btoa(dp.guestPassword)}`, '1')
-        setUnlockedContent(dp.publicContent)
-        setUnlocked(true)
-        setError(false)
-        setLeaving(true)
+    if (!input.trim() || submitting || awaitingGallery) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/galleries/${galleryId}/unlock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: input }),
+      })
+      if (res.ok) {
+        setError(null)
+        setAwaitingGallery(true)
+        // The server now sees the access cookie and sends the gallery
+        startRefresh(() => router.refresh())
+      } else if (res.status === 429) {
+        fail('rate')
+      } else if (res.status === 401) {
+        fail('wrong')
       } else {
-        setError(true)
-        setInput('')
-        setShake(n => n + 1)
+        fail('failed')
       }
-    } else {
-      const sp = props as SingleProps
-      if (trimmed === sp.password.trim()) {
-        sessionStorage.setItem(`gallery_pw_${btoa(sp.password)}`, '1')
-        setUnlocked(true)
-        setError(false)
-        setLeaving(true)
-      } else {
-        setError(true)
-        setInput('')
-        setShake(n => n + 1)
-      }
+    } catch {
+      fail('failed')
+    } finally {
+      setSubmitting(false)
     }
   }
+
+  // Gallery arrived → let the password screen fade away over it
+  useEffect(() => {
+    if (awaitingGallery && unlocked) {
+      setAwaitingGallery(false)
+      setLeaving(true)
+    }
+  }, [awaitingGallery, unlocked])
+
+  // Refresh finished but the server still says locked (e.g. cookies blocked)
+  useEffect(() => {
+    if (awaitingGallery && !refreshing && !unlocked) {
+      setAwaitingGallery(false)
+      fail('failed')
+    }
+  }, [awaitingGallery, refreshing, unlocked])
 
   useEffect(() => {
     if (!leaving) return
@@ -122,9 +114,7 @@ export default function GalleryPasswordGate(props: Props) {
     return () => clearTimeout(t)
   }, [leaving])
 
-  if (checking) return null
-
-  const c = props.cover
+  const c = cover
   const sans = '"DM Sans", system-ui, sans-serif'
   const font = c?.fontFamily ?? sans
   const rise = (delay: number): React.CSSProperties => ({ animationDelay: `${delay}ms`, textShadow: '0 1px 14px rgba(0,0,0,0.45)' })
@@ -205,10 +195,10 @@ export default function GalleryPasswordGate(props: Props) {
               <input
                 type={showPw ? 'text' : 'password'}
                 value={input}
-                onChange={e => { setInput(e.target.value); setError(false) }}
+                onChange={e => { setInput(e.target.value); setError(null) }}
                 placeholder="Passwort"
                 aria-label="Passwort"
-                aria-invalid={error}
+                aria-invalid={error !== null}
                 autoComplete="current-password"
                 autoFocus
                 className="gate-input"
@@ -233,7 +223,7 @@ export default function GalleryPasswordGate(props: Props) {
               </button>
               <button
                 type="submit"
-                disabled={!input.trim()}
+                disabled={!input.trim() || submitting || awaitingGallery}
                 aria-label="Galerie öffnen"
                 style={{
                   position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)',
@@ -250,10 +240,10 @@ export default function GalleryPasswordGate(props: Props) {
           </form>
 
           <p role="alert" style={{ minHeight: 20, margin: '12px 0 0', fontFamily: sans, fontSize: 12.5, color: '#FFC2B8' }}>
-            {error ? 'Das Passwort stimmt leider nicht.' : ''}
+            {error ? ERROR_TEXT[error] : ''}
           </p>
 
-          {isDual && (
+          {dual && (
             <p style={{ margin: '6px 0 0', fontFamily: sans, fontSize: 11.5, lineHeight: 1.6, color: 'rgba(255,255,255,0.6)' }}>
               Kunden-Passwort: alle Fotos · Gast-Passwort: freigegebene Fotos
             </p>
@@ -264,8 +254,7 @@ export default function GalleryPasswordGate(props: Props) {
   )
 
   if (unlocked) {
-    const content = isDual ? unlockedContent : (props as SingleProps).children
-    return <>{content}{leaving && screen}</>
+    return <>{children}{(leaving || awaitingGallery) && screen}</>
   }
 
   return screen

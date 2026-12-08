@@ -9,12 +9,16 @@ import GalleryPasswordGate, { type GateCover } from './GalleryPasswordGate'
 import { getGalleryStoreBanner } from '@/lib/store'
 import StoreBanner from '@/components/client-portal/StoreBanner'
 import { getPhotoUrl } from '@/lib/utils'
+import { galleryAccessCookieName, verifyGalleryAccess, type GalleryAccessLevel } from '@/lib/galleryAccess'
+import { cookies } from 'next/headers'
 import type { Metadata } from 'next'
 
 // ISR: serve from CDN cache, revalidate every 60 seconds.
-// The /api/galleries/[galleryId]/revalidate endpoint calls revalidatePath()
+// The /api/galleries/revalidate endpoint calls revalidatePath()
 // immediately after any settings save in GalleryTab, so changes are visible
 // within seconds in practice (not 60s).
+// Password-protected galleries read the access cookie, which makes them
+// render per request instead (never cached, see "Password protection" below).
 export const revalidate = 60
 
 // No galleries are built ahead of time: each one is rendered on its first
@@ -123,6 +127,7 @@ async function buildGalleryMetadata(params: Promise<{ token: string }>): Promise
         .from('photos')
         .select('storage_url')
         .eq('gallery_id', gallery.id)
+        .or('is_private.is.null,is_private.eq.false')
         .order('display_order', { ascending: true })
         .limit(1)
         .single()
@@ -160,6 +165,32 @@ async function buildGalleryMetadata(params: Promise<{ token: string }>): Promise
 function failOnQueryError(error: { code?: string; message: string } | null) {
   // PGRST116: no rows. 22P02: the address is not a UUID, so it can't match a token column.
   if (error && error.code !== 'PGRST116' && error.code !== '22P02') throw new Error(`[gallery] query failed: ${error.message}`)
+}
+
+/**
+ * The photo shown behind the password screen: the gallery's cover photo, or
+ * else its first photo that isn't private. Only this one URL is sent before
+ * the password is entered.
+ */
+async function getGateCoverUrl(
+  supabase: ReturnType<typeof createServiceClient>,
+  galleryId: string,
+  coverPhotoId: string | null,
+): Promise<string | null> {
+  if (coverPhotoId) {
+    const { data } = await supabase
+      .from('photos').select('storage_url').eq('id', coverPhotoId).eq('gallery_id', galleryId).maybeSingle()
+    if (data?.storage_url) return data.storage_url
+  }
+  const { data: first } = await supabase
+    .from('photos')
+    .select('storage_url')
+    .eq('gallery_id', galleryId)
+    .or('is_private.is.null,is_private.eq.false')
+    .order('display_order', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  return first?.storage_url ?? null
 }
 
 export default async function PublicGalleryPage({ params }: { params: Promise<{ token: string }> }) {
@@ -327,6 +358,66 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     )
   }
 
+  const galleryPassword = gallery.password || null
+  const guestPassword = gallery.guest_password || null
+  const coverPhotoId = gallery.cover_photo_id ?? null
+  const focalX = (gallery as { cover_focal_x?: number | null }).cover_focal_x ?? 50
+  const focalY = (gallery as { cover_focal_y?: number | null }).cover_focal_y ?? 50
+
+  const shootDate = (project as { shoot_date?: string | null } | null)?.shoot_date ?? null
+  const formattedDate = shootDate
+    ? new Date(shootDate).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null
+
+  const heroTitle = gallery.title || project?.title || 'Galerie'
+
+  // ── Password protection ───────────────────────────────────────────────────
+  // Passwords are checked by /api/galleries/[id]/unlock, which sets a signed
+  // httpOnly cookie. Without a valid cookie the page sends only the password
+  // screen: no passwords, no photo list. Reading cookies() makes protected
+  // galleries render per visitor; galleries without a password never reach
+  // this, so they stay on the ISR cache.
+  const isProtected = !!(galleryPassword || guestPassword)
+  let access: GalleryAccessLevel | null = null
+  let gateCover: GateCover | null = null
+  if (isProtected) {
+    const cookieStore = await cookies()
+    access = verifyGalleryAccess(
+      gallery.id,
+      cookieStore.get(galleryAccessCookieName(gallery.id))?.value,
+      { password: galleryPassword, guest_password: guestPassword },
+    )
+
+    // What the password screen shows: the cover photo, title and the gallery's own font
+    const gateTypo = getTypographyPreset(galleryExtra.typography_preset ?? null)
+    const gateCoverUrl = await getGateCoverUrl(supabase, gallery.id, coverPhotoId)
+    gateCover = {
+      imageUrl: gateCoverUrl ? getPhotoUrl(gateCoverUrl, 1920, 82, 'cover') : null,
+      placeholderUrl: gateCoverUrl ? getPhotoUrl(gateCoverUrl, 48, 40, 'cover') : null,
+      focalX,
+      focalY,
+      title: heroTitle,
+      date: formattedDate,
+      studioName: photographer?.studio_name || photographer?.full_name || null,
+      logoUrl: photographer?.logo_url ?? null,
+      fontFamily: gateTypo.fontFamily,
+      fontImport: gateTypo.fontImport ?? null,
+      titleWeight: gateTypo.titleWeight,
+      titleTracking: gateTypo.titleTracking,
+    }
+
+    if (!access) {
+      return (
+        <GalleryPasswordGate
+          galleryId={gallery.id}
+          cover={gateCover}
+          dual={!!(galleryPassword && guestPassword)}
+          unlocked={false}
+        />
+      )
+    }
+  }
+
   // Paginate to bypass Supabase's 1000-row default limit
   type RawPhoto = { id: string; storage_url: string; thumbnail_url: string | null; filename: string; is_favorite: boolean; display_order: number; is_private?: boolean; section_id?: string | null }
   let rawPhotos: RawPhoto[] = []
@@ -369,24 +460,12 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
 
   const allPhotos = rawPhotos.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
 
-  const galleryPassword = gallery.password ?? null
-  const guestPassword = gallery.guest_password ?? null
-  const coverPhotoId = gallery.cover_photo_id ?? null
-  const focalX = (gallery as { cover_focal_x?: number | null }).cover_focal_x ?? 50
-  const focalY = (gallery as { cover_focal_y?: number | null }).cover_focal_y ?? 50
   const focalXMobile = galleryExtra.cover_focal_x_mobile ?? focalX
   const focalYMobile = galleryExtra.cover_focal_y_mobile ?? focalY
   const heroStyle = galleryExtra.hero_style ?? 'cinematic'
   const spacingDensity = (galleryExtra.spacing_density ?? 'balanced') as SpacingDensity
 
   const theme = getTheme(gallery.design_theme || 'classic-white')
-
-  const shootDate = (project as { shoot_date?: string | null } | null)?.shoot_date ?? null
-  const formattedDate = shootDate
-    ? new Date(shootDate).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
-    : null
-
-  const heroTitle = gallery.title || project?.title || 'Galerie'
 
   // Separate public (non-private) vs all photos
   const publicPhotos = allPhotos.filter(p => !p.is_private)
@@ -687,53 +766,22 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     )
   }
 
-  // What the password screen shows: the cover photo, title and the gallery's own font
-  const gateTypo = getTypographyPreset(galleryExtra.typography_preset ?? null)
-  const gateCoverPhoto = (coverPhotoId ? allPhotos.find(p => p.id === coverPhotoId) : null) ?? publicPhotos[0] ?? null
-  const gateCover: GateCover = {
-    imageUrl: gateCoverPhoto ? getPhotoUrl(gateCoverPhoto.storage_url, 1920, 82, 'cover') : null,
-    placeholderUrl: gateCoverPhoto ? getPhotoUrl(gateCoverPhoto.storage_url, 48, 40, 'cover') : null,
-    focalX,
-    focalY,
-    title: heroTitle,
-    date: formattedDate,
-    studioName: photographer?.studio_name || photographer?.full_name || null,
-    logoUrl: photographer?.logo_url ?? null,
-    fontFamily: gateTypo.fontFamily,
-    fontImport: gateTypo.fontImport ?? null,
-    titleWeight: gateTypo.titleWeight,
-    titleTracking: gateTypo.titleTracking,
-  }
-
   // ── Access logic ──────────────────────────────────────────────────────────
-  // Both passwords → GalleryPasswordGate handles which level was entered.
-  // We pre-render both JSX trees server-side and pass them as ReactNode props.
-  if (galleryPassword && guestPassword) {
+  // Protected gallery with a valid access cookie: Kunden-Passwort ("full")
+  // sees all photos, Gast-Passwort ("guest") only the public ones. The gate
+  // stays mounted around the gallery so its fade-out can play after unlocking.
+  if (isProtected && access && gateCover) {
+    const content = access === 'full'
+      ? renderGallery(allAccessPhotos, true)
+      : renderGallery(publicPhotos, false)
     return (
       <GalleryPasswordGate
+        galleryId={gallery.id}
         cover={gateCover}
-        password={galleryPassword}
-        guestPassword={guestPassword}
-        publicContent={renderGallery(publicPhotos, false)}
-        allContent={renderGallery(allAccessPhotos, true)}
-      />
-    )
-  }
-
-  // Kunden-only password: full access after entering
-  if (galleryPassword) {
-    return (
-      <GalleryPasswordGate cover={gateCover} password={galleryPassword}>
-        {renderGallery(allAccessPhotos, true)}
-      </GalleryPasswordGate>
-    )
-  }
-
-  // Guest-only password: non-private photos after entering
-  if (guestPassword) {
-    return (
-      <GalleryPasswordGate cover={gateCover} password={guestPassword}>
-        {renderGallery(publicPhotos)}
+        dual={!!(galleryPassword && guestPassword)}
+        unlocked
+      >
+        {content}
       </GalleryPasswordGate>
     )
   }

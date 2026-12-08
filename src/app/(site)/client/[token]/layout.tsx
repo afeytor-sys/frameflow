@@ -2,6 +2,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { notFound } from 'next/navigation'
 import { PLAN_LIMITS, type PlanKey } from '@/lib/stripe'
 import PortalPasswordGate from '@/components/client-portal/PortalPasswordGate'
+import { portalAccessCookieName, verifyPortalAccess } from '@/lib/galleryAccess'
+import { cookies } from 'next/headers'
 
 export default async function ClientPortalLayout({
   children,
@@ -152,16 +154,21 @@ export default async function ClientPortalLayout({
     </div>
   )
 
+  // The portal password is checked on the server (/api/projects/[id]/unlock-portal),
+  // which sets a signed httpOnly cookie. Without it only the password screen
+  // is sent: neither the password nor the portal pages reach the browser.
   if (portalPassword) {
-    return (
-      <PortalPasswordGate
-        password={portalPassword}
-        studioName={studioName}
-        logoUrl={photographer?.logo_url ?? null}
-      >
-        {portalContent}
-      </PortalPasswordGate>
-    )
+    const cookieStore = await cookies()
+    const unlocked = verifyPortalAccess(project.id, cookieStore.get(portalAccessCookieName(project.id))?.value, portalPassword)
+    if (!unlocked) {
+      return (
+        <PortalPasswordGate
+          projectId={project.id}
+          studioName={studioName}
+          logoUrl={photographer?.logo_url ?? null}
+        />
+      )
+    }
   }
 
   return portalContent

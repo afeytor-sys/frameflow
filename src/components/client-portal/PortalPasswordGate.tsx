@@ -1,47 +1,65 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Lock, Eye, EyeOff } from 'lucide-react'
 
 interface Props {
-  password: string
+  projectId: string
   studioName: string
   logoUrl?: string | null
-  children: React.ReactNode
 }
 
-export default function PortalPasswordGate({ password, studioName, logoUrl, children }: Props) {
-  const [unlocked, setUnlocked] = useState(false)
+/**
+ * Password screen for a client portal with a portal password. The password is
+ * checked by /api/projects/[id]/unlock-portal, never in the browser; on success
+ * the server sees the access cookie and sends the portal instead of this screen.
+ */
+export default function PortalPasswordGate({ projectId, studioName, logoUrl }: Props) {
+  const router = useRouter()
+  const [refreshing, startRefresh] = useTransition()
   const [input, setInput] = useState('')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [showPw, setShowPw] = useState(false)
-  const [checking, setChecking] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [awaitingPortal, setAwaitingPortal] = useState(false)
 
-  // Check sessionStorage on mount
-  useEffect(() => {
-    const key = `portal_pw_${btoa(password)}`
-    if (sessionStorage.getItem(key) === '1') {
-      setUnlocked(true)
-    }
-    setChecking(false)
-  }, [password])
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (input.trim() === password.trim()) {
-      const key = `portal_pw_${btoa(password)}`
-      sessionStorage.setItem(key, '1')
-      setUnlocked(true)
-      setError(false)
-    } else {
-      setError(true)
-      setInput('')
+    if (!input.trim() || busy || awaitingPortal) return
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/unlock-portal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: input }),
+      })
+      if (res.ok) {
+        setError(null)
+        setAwaitingPortal(true)
+        startRefresh(() => router.refresh())
+      } else {
+        setError(res.status === 429
+          ? 'Zu viele Versuche. Bitte warte ein paar Minuten.'
+          : res.status === 401
+            ? 'Falsches Passwort. Bitte versuche es erneut.'
+            : 'Das hat nicht geklappt. Bitte versuche es noch einmal.')
+        setInput('')
+      }
+    } catch {
+      setError('Das hat nicht geklappt. Bitte versuche es noch einmal.')
+    } finally {
+      setBusy(false)
     }
   }
 
-  if (checking) return null
-
-  if (unlocked) return <>{children}</>
+  // Refresh finished but this screen is still shown → the cookie didn't stick
+  useEffect(() => {
+    if (awaitingPortal && !refreshing) {
+      setAwaitingPortal(false)
+      setError('Das hat nicht geklappt. Bitte versuche es noch einmal.')
+    }
+  }, [awaitingPortal, refreshing])
 
   return (
     <div style={{
@@ -126,7 +144,7 @@ export default function PortalPasswordGate({ password, studioName, logoUrl, chil
               <input
                 type={showPw ? 'text' : 'password'}
                 value={input}
-                onChange={e => { setInput(e.target.value); setError(false) }}
+                onChange={e => { setInput(e.target.value); setError(null) }}
                 placeholder="Passwort eingeben..."
                 autoFocus
                 style={{
@@ -175,13 +193,13 @@ export default function PortalPasswordGate({ password, studioName, logoUrl, chil
                 marginBottom: '12px',
                 textAlign: 'center',
               }}>
-                ❌ Falsches Passwort. Bitte versuche es erneut.
+                ❌ {error}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() || busy || awaitingPortal}
               style={{
                 width: '100%',
                 padding: '13px',
