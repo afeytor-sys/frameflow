@@ -13,20 +13,11 @@ import { galleryAccessCookieName, verifyGalleryAccess, type GalleryAccessLevel }
 import { cookies } from 'next/headers'
 import type { Metadata } from 'next'
 
-// ISR: serve from CDN cache, revalidate every 60 seconds.
-// The /api/galleries/revalidate endpoint calls revalidatePath()
-// immediately after any settings save in GalleryTab, so changes are visible
-// within seconds in practice (not 60s).
-// Password-protected galleries read the access cookie, which makes them
-// render per request instead (never cached, see "Password protection" below).
-export const revalidate = 60
-
-// No galleries are built ahead of time: each one is rendered on its first
-// visit and then served from the cache (ISR). Without this, a route with a
-// [token] parameter is rendered fresh on every request.
-export async function generateStaticParams() {
-  return []
-}
+// Rendered per request: password-protected galleries read the access cookie,
+// and reading cookies() inside an ISR page throws DYNAMIC_SERVER_USAGE at
+// runtime (500 for every protected gallery). Caching password-less galleries
+// again needs a separate cached route (e.g. a proxy rewrite), not ISR here.
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   // Same unguarded-Supabase-chain risk as the page body below: if this
