@@ -9,6 +9,10 @@ export interface BlogPost {
   content: string
 }
 
+import { alternativenPosts } from './blog-de-alternativen'
+import { vorlagenPosts } from './blog-de-vorlagen'
+import { businessPosts } from './blog-de-business'
+
 export const blogPosts: BlogPost[] = [
   {
     slug: 'fotonizer-vs-pixieset-honeybook-studio-ninja',
@@ -1428,6 +1432,9 @@ export const blogPosts: BlogPost[] = [
 </div>
 `,
   },
+  ...alternativenPosts,
+  ...vorlagenPosts,
+  ...businessPosts,
 ]
 
 export function getPostBySlug(slug: string): BlogPost | undefined {
