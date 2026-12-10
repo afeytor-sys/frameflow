@@ -28,6 +28,7 @@ ${LEGAL_NOTE}
 
 <h3>1. Vertragsparteien</h3>
 <p>Dein vollständiger Name oder Studioname mit Anschrift und die Namen und Adressen beider Partner.</p>
+${img('/blog/app/kundenportal-mobil.jpg', 'Fotonizer Kundenportal auf dem Handy mit Begrüßung, Vertrag und Galerie')}
 
 <h3>2. Leistung</h3>
 <p>Datum, Ort(e), Beginn und Dauer der Begleitung, z. B. „8 Stunden ab Getting Ready“. Dazu, was enthalten ist: Paarshooting, Gruppenfotos, zweiter Fotograf, Videos.</p>
@@ -63,7 +64,7 @@ ${LEGAL_NOTE}
 <p>Wie du personenbezogene Daten des Paares und der Gäste verarbeitest und speicherst (DSGVO). Ein Hinweis auf deine Datenschutzerklärung reicht oft als Verweis.</p>
 
 <h2>Unterschrift: online statt ausdrucken</h2>
-${img('/email/phones.jpg', 'Unterschriebener Vertrag im Fotonizer Kundenportal auf dem Handy')}
+${img('/blog/app/vertraege.jpg', 'Fotonizer Vertragsübersicht mit gesendeten und unterschriebenen Verträgen')}
 <p>Ein PDF zum Ausdrucken, Unterschreiben und Einscannen kostet dein Paar Zeit und dich Nerven. In Fotonizer legst du deine Vertragsvorlage einmal an und nutzt sie für jede Hochzeit wieder. Dein Paar unterschreibt online im Kundenportal, und beide bekommen ein PDF.</p>
 <ul>
   <li>Eigene Vertragsvorlagen, einmal anlegen und wiederverwenden</li>
@@ -120,12 +121,13 @@ ${LEGAL_NOTE}
 
 <h2>Shootings mit Kindern</h2>
 <p>Bei Minderjährigen willigen die Sorgeberechtigten ein, in der Regel beide Elternteile. Je nach Alter sollte auch das Kind selbst einverstanden sein. Bei Familienshootings fragen viele Fotografen besonders zurückhaltend nach der Veröffentlichung.</p>
+${img('/blog/app/galerie-passwort.jpg', 'Passwortgeschützte Fotonizer Galerie auf Laptop und Handy')}
 
 <h2>Hochzeitsgäste</h2>
 <p>Für Gruppen- und Gästefotos in deinem Portfolio ist die Lage schwieriger. Viele Fotografen zeigen öffentlich nur das Brautpaar und lassen Gäste weg oder fragen gezielt nach.</p>
 
 <h2>So machst du es in Fotonizer</h2>
-${img('/email/phones.jpg', 'Vertrag und Kundenportal in Fotonizer auf dem Handy')}
+${img('/blog/app/vertraege.jpg', 'Fotonizer Vertragsübersicht mit gesendeten und unterschriebenen Verträgen')}
 <p>Du kannst deine Einwilligung als Vertragsvorlage in Fotonizer anlegen, mit ankreuzbaren Zwecken im Text. Dein Kunde unterschreibt online im Kundenportal, und beide bekommen ein PDF. So liegt die Einwilligung direkt beim Projekt und du findest sie in Sekunden wieder.</p>
 
 ${cta('Einwilligungen online unterschreiben lassen', 'Vorlage einmal anlegen, bei jedem Shooting wiederverwenden. 14 Tage kostenlos.')}
@@ -153,6 +155,7 @@ ${LEGAL_NOTE}
 
 <h2>Pflichtangaben auf einer normalen Rechnung</h2>
 <p>Wenn du Umsatzsteuer ausweist, gelten die Angaben aus § 14 Abs. 4 UStG:</p>
+${img('/blog/app/dashboard.jpg', 'Fotonizer Dashboard mit offenen Verträgen, Rechnungen und kommenden Shootings')}
 <ol>
   <li>Dein Name und deine Anschrift</li>
   <li>Name und Anschrift deines Kunden</li>
@@ -191,7 +194,7 @@ ${note('„Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“')}
 </div>
 
 <h2>Rechnungen in Fotonizer</h2>
-${img('/email/phones.jpg', 'Fotonizer Kundenportal mit Rechnung auf dem Handy')}
+${img('/blog/app/rechnungen.jpg', 'Fotonizer Rechnungsübersicht mit bezahlten, offenen und überfälligen Rechnungen')}
 <ul>
   <li>Automatische, fortlaufende Rechnungsnummer</li>
   <li>Kleinunternehmer-Hinweis nach § 19 UStG, einmal in den Einstellungen festgelegt</li>
@@ -229,6 +232,7 @@ ${lead('Je besser du den Tag kennst, desto entspannter fotografierst du. Ein gut
   <li>Gibt es Programmpunkte wie Reden, Spiele, Eröffnungstanz, Torte oder Feuerwerk? Wann?</li>
   <li>Dürfen wir in der Kirche oder im Standesamt mit oder ohne Blitz fotografieren? Gibt es Regeln?</li>
 </ol>
+${img('/blog/app/kundenportal-mobil.jpg', 'Fotonizer Kundenportal auf dem Handy mit Begrüßung, Vertrag und Galerie')}
 
 <h2>Personen</h2>
 <ol start="8">
@@ -265,7 +269,7 @@ ${lead('Je besser du den Tag kennst, desto entspannter fotografierst du. Ein gut
 </ol>
 
 <h2>Den Fragebogen online verschicken</h2>
-${img('/email/phones.jpg', 'Fotonizer Kundenportal mit Fragebogen auf dem Handy')}
+${img('/blog/app/fragebogen.jpg', 'Fotonizer Fragebögen mit Vorlagen für Hochzeit, Portrait und Event')}
 <p>In Fotonizer legst du diese Fragen einmal als Fragebogen-Vorlage an. Dein Paar füllt ihn online im Kundenportal aus, direkt neben Vertrag, Timeline und Treffpunkt. Die Antworten landen automatisch im Projekt, und du hast am Hochzeitstag alles auf dem Handy.</p>
 ${note('Tipp: Schick den Fragebogen etwa 4 bis 6 Wochen vor der Hochzeit. Dann stehen die meisten Details fest, und es bleibt Zeit für Rückfragen.')}
 

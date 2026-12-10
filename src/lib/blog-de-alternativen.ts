@@ -29,6 +29,7 @@ ${lead('picdrop kennt fast jeder Fotograf in Deutschland. Die Bildauswahl ist sc
 
 <h2>Wo es mit einem reinen Galerie-Tool eng wird</h2>
 <p>Ein Shooting besteht aus mehr als der Übergabe. Davor liegen Anfrage, Angebot, Vertrag, Anzahlung, Treffpunkt und Absprachen. Mit einem reinen Galerie-Tool läuft das meist so:</p>
+${img('/blog/app/funktionen.jpg', 'Fotonizer Seitenleiste mit allen Funktionen von Kunden bis Analytik')}
 <ul>
   <li>Anfragen kommen per Mail, Instagram und WhatsApp.</li>
   <li>Der Vertrag ist ein PDF, das ausgedruckt und eingescannt wird.</li>
@@ -38,7 +39,7 @@ ${lead('picdrop kennt fast jeder Fotograf in Deutschland. Die Bildauswahl ist sc
 <p>Das sind vier Logins, vier Abos und viele Stellen, an denen etwas verloren geht.</p>
 
 <h2>Fotonizer: die Galerie ist nur ein Teil</h2>
-${img('/email/grid.jpg', 'Fotonizer Kundengalerie mit Hochzeitsfotos im Mosaik-Layout')}
+${img('/blog/app/galerie-stile.jpg', 'Sechs Fotonizer Galerie-Stile: Klassisch, Mitternacht, Romantisch, Magazin, Modern, Natur')}
 <p>Fotonizer hat alles, was du von einer Kundengalerie erwartest:</p>
 <ul>
   <li>Favoriten und Farbmarkierungen (grün, gelb, rot) für die Bildauswahl</li>
@@ -73,6 +74,7 @@ ${PRICES_TABLE}
 
 <h2>Für wen lohnt sich der Wechsel?</h2>
 <p>Wenn du neben picdrop noch ein Rechnungsprogramm, ein Vertragstool oder Calendly bezahlst, sparst du mit Fotonizer meist Geld und vor allem Zeit. Dein Kunde bekommt außerdem ein einheitliches Erlebnis: ein Link, ein Design, alles auf Deutsch.</p>
+${img('/blog/app/kundenportal-mobil.jpg', 'Fotonizer Kundenportal auf dem Handy mit Begrüßung, Vertrag und Galerie')}
 <p>Einen ausführlichen Vergleich mit weiteren Tools findest du unter <a href="/vergleich">fotonizer.com/vergleich</a>.</p>
 
 ${cta('Teste Fotonizer mit deinem nächsten Shooting', 'Galerie, Buchung, Vertrag und Rechnung in einem Tool. 14 Tage kostenlos, Made in Germany.')}
@@ -104,9 +106,10 @@ ${lead('Studio Ninja wurde speziell für Fotografen gebaut und ist seit Jahren a
   <li><strong>Keine eigene Kundengalerie:</strong> Für die Bildübergabe brauchst du ein zweites Tool und ein zweites Abo.</li>
   <li><strong>Kundenkommunikation:</strong> Deine Paare sollen Vertrag, Fragebogen und Rechnung auf Deutsch bekommen, im Stil deines Studios.</li>
 </ul>
+${img('/blog/app/vertraege.jpg', 'Fotonizer Vertragsübersicht mit gesendeten und unterschriebenen Verträgen')}
 
 <h2>Fotonizer: CRM und Galerie aus einem Guss</h2>
-${img('/email/phones.jpg', 'Fotonizer Kundenportal, Galerie und Vertrag auf dem Handy')}
+${img('/blog/app/pipeline.jpg', 'Fotonizer Projekt-Pipeline von der Anfrage bis zur Bearbeitung')}
 <p>Fotonizer verbindet beides:</p>
 <ul>
   <li><strong>CRM:</strong> Kunden, Projekte, Pipeline von „Anfrage“ bis „gebucht“, Inbox für alle Gespräche</li>
@@ -123,6 +126,7 @@ ${PRICES_TABLE}
 ${note('Angaben zu Studio Ninja nach Drittquellen (outmano.com, softwareworld.co), Stand Dezember 2026. Prüfe aktuelle Preise direkt beim Anbieter.')}
 
 <p>Mehr Tools im direkten Vergleich: <a href="/vergleich">fotonizer.com/vergleich</a>.</p>
+${img('/blog/app/funktionen.jpg', 'Fotonizer Seitenleiste mit allen Funktionen von Kunden bis Analytik')}
 
 ${cta('Deine Alternative zu Studio Ninja', 'CRM, Verträge, Rechnungen und Galerie auf Deutsch, in Euro. 14 Tage kostenlos testen.')}
 `,
@@ -154,9 +158,10 @@ ${lead('Wer auf Instagram amerikanischen Fotografen folgt, stößt früher oder 
   <li><strong>Deutsche Rechnungen:</strong> Kleinunternehmerregelung nach §19 UStG, deutsche Rechnungsnummern und Formulierungen musst du selbst nachbauen.</li>
   <li><strong>Keine Kundengalerie:</strong> Für die Bildübergabe brauchst du ein weiteres Tool.</li>
 </ul>
+${img('/blog/app/rechnungen.jpg', 'Fotonizer Rechnungsübersicht mit bezahlten, offenen und überfälligen Rechnungen')}
 
 <h2>Fotonizer: die europäische Antwort</h2>
-${img('/email/hero.jpg', 'Fotonizer Galerie auf Laptop und Handy')}
+${img('/blog/app/funktionen.jpg', 'Fotonizer Seitenleiste mit allen Funktionen von Kunden bis Analytik')}
 <p>Fotonizer wird in Berlin von einem Hochzeitsfotografen entwickelt. Die Server stehen in der EU, die Oberfläche ist auf Deutsch, die Preise sind in Euro. Und die Galerie ist inklusive.</p>
 <div class="comparison-table">
   <table>
@@ -175,6 +180,7 @@ ${img('/email/hero.jpg', 'Fotonizer Galerie auf Laptop und Handy')}
 <p>Ehrlich gesagt: Wenn du Kartenzahlungen direkt im Tool brauchst, ist HoneyBook dort weiter. In Fotonizer bezahlen deine Kunden per Überweisung. Für die meisten Fotografen in Deutschland ist das ohnehin der Standard.</p>
 
 <h2>Preise</h2>
+${img('/blog/app/kundenportal-mobil.jpg', 'Fotonizer Kundenportal auf dem Handy mit Begrüßung, Vertrag und Galerie')}
 ${PRICES_TABLE}
 ${note('HoneyBook-Preise laut honeybook.com/pricing (US-Version), Stand Dezember 2026.')}
 
@@ -200,14 +206,16 @@ ${lead('Pixieset ist für viele Fotografen die erste Online-Galerie. Die Galerie
 
 <h2>1. Deine Kunden sollen Deutsch lesen</h2>
 <p>Deine Paare bekommen Benachrichtigungen, Buttons und Hinweise. In Fotonizer ist alles auf Deutsch, von der Passwortseite bis zur Download-Mail. Das wirkt professioneller und spart Rückfragen.</p>
+${img('/blog/app/galerie-mobil.jpg', 'Fotonizer Kundengalerien auf dem Handy in verschiedenen Stilen')}
 
 <h2>2. Datenschutz: wo liegen die Fotos?</h2>
 <p>Hochzeitsfotos zeigen Gäste, Kinder und private Momente. Pixieset ist ein Anbieter aus Kanada. Bei Fotonizer liegen deine Kundendaten und Fotos auf Servern in der EU. Das kannst du deinen Paaren in einem Satz erklären, und es nimmt vielen ein ungutes Gefühl.</p>
+${img('/blog/app/galerie-passwort.jpg', 'Passwortgeschützte Fotonizer Galerie auf Laptop und Handy')}
 
 <h2>3. Galerie allein reicht nicht</h2>
 <p>Pixieset hat zwar auch Studio-Funktionen, aber die Galerie und der Rest werden getrennt abgerechnet (Galerie ab $8 pro Monat bei jährlicher Zahlung, laut pixieset.com). In Fotonizer ist alles in einem Preis: Galerie, Buchung, Verträge, Rechnungen und Kundenportal.</p>
 
-${img('/email/grid.jpg', 'Fotonizer Galerie im Mosaik-Layout')}
+${img('/blog/app/funktionen.jpg', 'Fotonizer Seitenleiste mit allen Funktionen von Kunden bis Analytik')}
 
 <h2>Was die Fotonizer-Galerie kann</h2>
 <ul>
@@ -219,6 +227,7 @@ ${img('/email/grid.jpg', 'Fotonizer Galerie im Mosaik-Layout')}
   <li>Videos (MP4, MOV) und HEIC-Fotos</li>
   <li>Öffnet über ein CDN in Sekundenbruchteilen, auch auf dem Handy</li>
 </ul>
+${img('/blog/app/galerie-stile.jpg', 'Sechs Fotonizer Galerie-Stile: Klassisch, Mitternacht, Romantisch, Magazin, Modern, Natur')}
 
 <h2>Preise</h2>
 ${PRICES_TABLE}

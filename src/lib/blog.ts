@@ -1002,7 +1002,7 @@ export const blogPosts: BlogPost[] = [
 </div>
 
 <div class="feature-demo">
-  <img src="/blog/booking-dashboard.png" alt="Fotonizer Buchungs-Dashboard – Übersicht aller Buchungen mit Status, Anzahlung und Bestätigung" loading="lazy" />
+  <img src="/blog/app/pipeline.jpg" alt="Fotonizer Projekt-Pipeline – alle Buchungen von der Anfrage bis zur Bearbeitung" loading="lazy" />
 </div>
 
 <h3>Was Calendly nicht kann – und warum das für Fotografen entscheidend ist</h3>
@@ -1043,7 +1043,7 @@ export const blogPosts: BlogPost[] = [
 </div>
 
 <div class="feature-demo">
-  <img src="/blog/gallery-client-view.png" alt="Fotonizer Kundengalerie – Vollbild Ansicht mit Favoriten-Funktion und Download auf allen Geräten" loading="lazy" />
+  <img src="/blog/app/kundengalerie-hero.jpg" alt="Fotonizer Kundengalerie – großes Titelbild, Favoriten und Download auf allen Geräten" loading="lazy" />
 </div>
 
 <h3>Was die Galerie in Fotonizer kann</h3>
@@ -1056,10 +1056,10 @@ export const blogPosts: BlogPost[] = [
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2.5rem 0;">
   <div style="border-radius:14px;overflow:hidden;border:1px solid var(--border-color);box-shadow:0 4px 20px rgba(0,0,0,0.1);">
-    <img src="/blog/gallery-favorites.png" alt="Fotonizer Favoriten – Kunde wählt Lieblingsbilder direkt in der Galerie" style="width:100%;display:block;" loading="lazy" />
+    <img src="/blog/app/lightbox-favoriten.jpg" alt="Fotonizer Favoriten – Kunde wählt Lieblingsbilder direkt in der Galerie" style="width:100%;display:block;" loading="lazy" />
   </div>
   <div style="border-radius:14px;overflow:hidden;border:1px solid var(--border-color);box-shadow:0 4px 20px rgba(0,0,0,0.1);">
-    <img src="/blog/gallery-mobile.png" alt="Fotonizer Galerie Mobile Ansicht – perfekt optimiert für iPhone und Android" style="width:100%;display:block;" loading="lazy" />
+    <img src="/blog/app/galerie-mobil.jpg" alt="Fotonizer Galerie Mobile Ansicht – perfekt optimiert für iPhone und Android" style="width:100%;display:block;" loading="lazy" />
   </div>
 </div>
 
@@ -1126,7 +1126,7 @@ export const blogPosts: BlogPost[] = [
 </ul>
 
 <div class="feature-demo">
-  <img src="/blog/studio-dashboard-overview.png" alt="Fotonizer Studio Dashboard – Komplette Übersicht über Buchungen, Projekte, Rechnungen und Kunden" loading="lazy" />
+  <img src="/blog/app/dashboard.jpg" alt="Fotonizer Studio Dashboard – Komplette Übersicht über Buchungen, Projekte, Rechnungen und Kunden" loading="lazy" />
 </div>
 
 <h2>DSGVO-Konformität: Kein Kompromiss</h2>

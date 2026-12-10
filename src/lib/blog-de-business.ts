@@ -24,6 +24,7 @@ ${lead('Solange du fünf Shootings im Jahr hast, reicht eine Excel-Liste. Ab zwa
 
 <h2>Was ist ein CRM?</h2>
 <p>CRM steht für Customer Relationship Management, also Kundenverwaltung. Für Fotografen heißt das: Jede Anfrage, jeder Kunde und jedes Shooting hat einen festen Platz, und du siehst auf einen Blick, was als Nächstes zu tun ist.</p>
+${img('/blog/app/kunden.jpg', 'Fotonizer Kundenliste mit Shooting-Datum, Typ und Status')}
 
 <h2>Woran du ein gutes Fotografen-CRM erkennst</h2>
 <ul>
@@ -34,10 +35,11 @@ ${lead('Solange du fünf Shootings im Jahr hast, reicht eine Excel-Liste. Ab zwa
   <li><strong>Automationen:</strong> Erinnerungen vor dem Shooting gehen von selbst raus.</li>
   <li><strong>Kundenportal:</strong> Dein Kunde sieht alles unter einem Link.</li>
 </ul>
+${img('/blog/app/funktionen.jpg', 'Fotonizer Seitenleiste mit allen Funktionen von Kunden bis Analytik')}
 
 <h2>Der blinde Fleck vieler CRMs: die Galerie</h2>
 <p>Die meisten CRMs für Fotografen hören auf, wenn das Shooting vorbei ist. Für die Bildübergabe brauchst du dann ein zweites Tool mit eigenem Login, eigenem Design und eigenem Abo. In Fotonizer ist die Galerie Teil des Projekts. Dein Kunde findet sie im selben Portal wie Vertrag und Rechnung.</p>
-${img('/email/phones.jpg', 'Fotonizer Kundenportal, Galerie und Vertrag auf dem Handy')}
+${img('/blog/app/kundenportal-mobil.jpg', 'Fotonizer Kundenportal auf dem Handy mit Begrüßung, Vertrag und Galerie')}
 
 <h2>Was das Fotonizer-CRM kann</h2>
 <ul>
@@ -50,10 +52,12 @@ ${img('/email/phones.jpg', 'Fotonizer Kundenportal, Galerie und Vertrag auf dem 
   <li>Auswertungen zu Umsatz, offenen Rechnungen und Konversion</li>
   <li>Push-Nachricht, sobald eine neue Anfrage kommt</li>
 </ul>
+${img('/blog/app/pipeline.jpg', 'Fotonizer Projekt-Pipeline von der Anfrage bis zur Bearbeitung')}
 
 <h2>Preise</h2>
 ${PRICES_TABLE}
 <p>Ein Vergleich mit HoneyBook, Dubsado, Studio Ninja und Co. steht unter <a href="/vergleich">fotonizer.com/vergleich</a>.</p>
+${img('/blog/app/projekt.jpg', 'Fotonizer Projektansicht mit Vertrag, Galerie, Rechnung und Kundenportal')}
 
 ${cta('Dein CRM mit eingebauter Galerie', 'Anfragen, Projekte, Verträge, Rechnungen und Galerien in einem Tool. 14 Tage kostenlos.')}
 `,
@@ -83,9 +87,10 @@ ${lead('Du hast stundenlang fotografiert und tagelang bearbeitet. Und dann lande
   <li><strong>Kein Branding.</strong> Dein Kunde sieht Werbung statt deines Studios.</li>
   <li><strong>Gäste:</strong> Teilt das Paar den Link, sehen alle alles, auch private Bilder.</li>
 </ul>
+${img('/blog/app/galerie-mobil.jpg', 'Fotonizer Kundengalerien auf dem Handy in verschiedenen Stilen')}
 
 <h2>Die Alternative: eine Online-Galerie</h2>
-${img('/email/hero.jpg', 'Fotonizer Kundengalerie auf Laptop und Handy')}
+${img('/blog/app/kundengalerie-hero.jpg', 'Fotonizer Kundengalerie mit großem Titelbild einer Hochzeit')}
 <p>Mit einer Online-Galerie sieht dein Kunde seine Fotos zuerst groß und schön und lädt sie dann herunter. In Fotonizer heißt das:</p>
 <ul>
   <li>Eine Passwortseite mit deinem Titelbild als erster Eindruck</li>
@@ -98,6 +103,7 @@ ${img('/email/hero.jpg', 'Fotonizer Kundengalerie auf Laptop und Handy')}
 
 <h2>Und wenn der Kunde trotzdem alles auf einmal will?</h2>
 <p>Dafür gibt es den ZIP-Download. Bei großen Hochzeiten verschickt Fotonizer den Download in mehreren Teilen per E-Mail-Link, damit nichts abbricht.</p>
+${img('/blog/app/kundengalerie.jpg', 'Fotonizer Kundengalerie mit Fotoraster und ZIP-Download aller Fotos')}
 ${note('Tipp: Schick die Galerie mit einer persönlichen Nachricht, nicht nur mit dem Link. Der erste Eindruck deiner Bilder ist Teil deines Service.')}
 
 ${cta('Schluss mit Download-Links', 'Übergib deine Fotos in einer Galerie, die deine Kunden gern weiterzeigen. 14 Tage kostenlos.')}
@@ -122,24 +128,30 @@ ${lead('Die Galerie ist das, was deine Kunden von deiner Arbeit am längsten in 
 
 <h2>1. Ein starker erster Eindruck</h2>
 <p>Die Galerie sollte mit einem großen Titelbild öffnen, nicht mit einer Dateiliste. In Fotonizer setzt du einen Fokuspunkt, damit das Bild auf Laptop und Handy gut aussieht.</p>
+${img('/blog/app/galerie-stile.jpg', 'Sechs Fotonizer Galerie-Stile: Klassisch, Mitternacht, Romantisch, Magazin, Modern, Natur')}
 
 <h2>2. Fotos ohne Beschnitt</h2>
 <p>Hochformat und Querformat sollen so erscheinen, wie du sie fotografiert hast. Ein Mosaik-Layout ohne Lücken zeigt jedes Bild in seinen echten Proportionen.</p>
+${img('/blog/app/kundengalerie.jpg', 'Fotonizer Kundengalerie mit Fotoraster und ZIP-Download aller Fotos')}
 
 <h2>3. Schnell, auch auf dem Handy</h2>
 <p>Die meisten Kunden öffnen die Galerie zuerst auf dem Handy. Fotonizer liefert Galerien über ein CDN aus und skaliert Bilder passend zum Bildschirm.</p>
+${img('/blog/app/galerie-mobil.jpg', 'Fotonizer Kundengalerien auf dem Handy in verschiedenen Stilen')}
 
 <h2>4. Passwort und Gäste-Passwort</h2>
 <p>Dein Kunde bekommt ein Passwort, die Gäste ein anderes. So kannst du steuern, wer was sieht.</p>
+${img('/blog/app/galerie-passwort.jpg', 'Passwortgeschützte Fotonizer Galerie auf Laptop und Handy')}
 
 <h2>5. Private Fotos</h2>
 <p>Getting-Ready-Bilder oder sehr persönliche Momente markierst du als privat. Das Paar sieht sie, die Gäste nicht, auch nicht im ZIP-Download.</p>
 
 <h2>6. Bildauswahl</h2>
 <p>Favoriten, Farbmarkierungen (grün, gelb, rot) und Kommentare am Foto. Mehr dazu im Artikel zur <a href="/blog/bildauswahl-kunden-favoriten-album">Bildauswahl mit Kunden</a>.</p>
+${img('/blog/app/lightbox-favoriten.jpg', 'Fotonizer Galerie-Vollbild mit Favoriten-Herz und Farbmarkierungen')}
 
 <h2>7. Downloads unter Kontrolle</h2>
 <p>Download an oder aus, einzeln oder als ZIP, und ein Protokoll, wer welches Foto geladen hat.</p>
+${img('/blog/app/galerie-einstellungen.jpg', 'Fotonizer Galerie-Einstellungen mit Passwort, Gäste-Passwort, Ablaufdatum und Download-Schalter')}
 
 <h2>8. Wasserzeichen und Ablaufdatum</h2>
 <p>Für Vorschau-Galerien ein Wasserzeichen, und ein Ablaufdatum mit Erinnerung vorher.</p>
@@ -150,7 +162,7 @@ ${lead('Die Galerie ist das, was deine Kunden von deiner Arbeit am längsten in 
 <h2>10. Datenschutz</h2>
 <p>Fotos von Personen sind personenbezogene Daten. Bei Fotonizer liegen sie auf Servern in der EU.</p>
 
-${img('/email/grid.jpg', 'Fotonizer Galerie mit Hochzeitsfotos im Mosaik-Layout')}
+${img('/blog/app/galerie-design.jpg', 'Fotonizer Galerie-Design: Stil mit einem Klick wählen, Vorschau mit echten Fotos')}
 
 <h2>Und der Rest des Shootings?</h2>
 <p>In Fotonizer ist die Galerie Teil eines Projekts mit Vertrag, Rechnung, Fragebogen und Kundenportal. Mehr dazu im Artikel <a href="/blog/software-fuer-hochzeitsfotografen-ein-tool-statt-sechs">Software für Hochzeitsfotografen</a>.</p>
@@ -183,7 +195,7 @@ ${lead('„Wir hätten gern IMG_4821, IMG_4835 und das dritte von links auf Seit
 </ul>
 
 <h2>Der bessere Weg: Auswahl direkt in der Galerie</h2>
-${img('/email/grid.jpg', 'Fotonizer Galerie für die Bildauswahl')}
+${img('/blog/app/lightbox-favoriten.jpg', 'Fotonizer Galerie-Vollbild mit Favoriten-Herz und Farbmarkierungen')}
 <p>In einer Fotonizer-Galerie wählt dein Kunde direkt am Bild aus:</p>
 <ul>
   <li><strong>Favoriten:</strong> ein Herz für jedes Lieblingsbild</li>
@@ -199,6 +211,7 @@ ${img('/email/grid.jpg', 'Fotonizer Galerie für die Bildauswahl')}
   <li>Gib eine Frist, z. B. zwei Wochen.</li>
   <li>Erinnere freundlich, wenn die Frist näher kommt.</li>
 </ol>
+${img('/blog/app/kundengalerie.jpg', 'Fotonizer Kundengalerie mit Fotoraster und ZIP-Download aller Fotos')}
 ${note('Tipp: Bitte beide Partner, gemeinsam auszuwählen. Eine gemeinsame Liste spart dir die Abstimmung zwischen zwei Listen.')}
 
 ${cta('Bildauswahl ohne Mail-Chaos', 'Favoriten, Farben und Kommentare direkt am Foto. 14 Tage kostenlos testen.')}
@@ -225,6 +238,7 @@ ${note('Die Zahlen in diesem Artikel sind ein Rechenbeispiel, keine Empfehlung. 
 
 <h2>Schritt 1: Was willst du verdienen?</h2>
 <p>Starte mit deinem Ziel: Was soll am Ende des Jahres für dich übrig bleiben? Denk daran, dass du als Selbstständiger Kranken- und Rentenversicherung, Urlaub und Krankheitstage selbst tragen musst.</p>
+${img('/blog/app/analytik.jpg', 'Fotonizer Analytik mit Umsatz, Kunden und Conversion')}
 
 <h2>Schritt 2: Was kostet dein Business?</h2>
 <p>Schreib alle Jahreskosten auf:</p>
@@ -261,6 +275,7 @@ ${note('Die Zahlen in diesem Artikel sind ein Rechenbeispiel, keine Empfehlung. 
 
 <h2>Schritt 6: Zeit sparen erhöht deinen Stundenlohn</h2>
 <p>Jede Stunde, die du bei Mails, Verträgen und Rechnungen sparst, verdienst du praktisch dazu. Genau dafür gibt es Vorlagen und Automationen.</p>
+${img('/blog/app/automationen.jpg', 'Fotonizer Automationen: geplante Erinnerungs-E-Mails an Kunden')}
 
 ${cta('Angebote, die dein Kunde selbst zusammenklickt', 'Pakete, Extras und Online-Annahme in Fotonizer. 14 Tage kostenlos testen.')}
 `,
@@ -284,6 +299,7 @@ ${lead('Brautpaare schreiben oft mehrere Fotografen gleichzeitig an. Wer zuerst 
 
 <h2>1. Antworte schnell</h2>
 <p>Viele Paare entscheiden sich für den Fotografen, mit dem sie zuerst ein gutes Gespräch hatten. Versuch, innerhalb von 24 Stunden zu antworten. In Fotonizer bekommst du eine Push-Nachricht aufs Handy, sobald eine Anfrage reinkommt.</p>
+${img('/blog/app/dashboard.jpg', 'Fotonizer Dashboard mit offenen Verträgen, Rechnungen und kommenden Shootings')}
 
 <h2>2. Sprich das Paar mit Namen an</h2>
 <p>Nenn die Namen, das Datum und den Ort. So merkt das Paar sofort, dass du die Anfrage wirklich gelesen hast.</p>
@@ -293,6 +309,7 @@ ${lead('Brautpaare schreiben oft mehrere Fotografen gleichzeitig an. Wer zuerst 
 
 <h2>4. Zeig passende Bilder</h2>
 <p>Statt eines Portfolio-Links zu allem: zwei, drei Galerien von ähnlichen Hochzeiten, zum Beispiel aus derselben Location.</p>
+${img('/blog/app/galerie-stile.jpg', 'Sechs Fotonizer Galerie-Stile: Klassisch, Mitternacht, Romantisch, Magazin, Modern, Natur')}
 
 <h2>5. Mach den nächsten Schritt leicht</h2>
 <p>Schlag ein kurzes Kennenlerngespräch vor, per Video oder Telefon, mit einem Link zu freien Terminen. In Fotonizer hast du dafür eine eigene Buchungsseite.</p>
