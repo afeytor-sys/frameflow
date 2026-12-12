@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils'
 import { GALLERY_THEMES, TYPOGRAPHY_PRESETS, SPACING_DENSITIES, GALLERY_STYLES, DEFAULT_GALLERY_STYLE, getGalleryStyle, getTheme, getTypographyPreset, matchGalleryStyle, type GalleryStyle } from '@/lib/galleryThemes'
 import GalleryStylePreview from '@/components/dashboard/gallery/GalleryStylePreview'
 import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
+import MarkedPhotosModal from '@/components/dashboard/gallery/MarkedPhotosModal'
 import CoverFocusCard from '@/components/dashboard/gallery/CoverFocusCard'
 import { SET_PRESET_GROUPS } from '@/lib/gallerySetPresets'
 import toast from 'react-hot-toast'
@@ -235,6 +236,8 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [favDownloadProgress, setFavDownloadProgress] = useState(0)
   // Client-marked private photos
   const [privateExpanded, setPrivateExpanded] = useState(false)
+  // Full-screen view of client-marked photos (favorites or private)
+  const [markedModal, setMarkedModal] = useState<{ kind: 'favorites' | 'private'; index: number | null } | null>(null)
   const [downloadingPrivate, setDownloadingPrivate] = useState(false)
   const [privDownloadProgress, setPrivDownloadProgress] = useState(0)
   // Comment count
@@ -429,6 +432,20 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
       setDownloadingPrivate(false)
       setPrivDownloadProgress(0)
     }
+  }
+
+  // Download the filenames of favorite photos as a plain-text list
+  const downloadFavoritesList = () => {
+    const favoritePhotos = photos.filter(p => p.is_favorite)
+    if (favoritePhotos.length === 0) return
+    const text = favoritePhotos.map(p => p.filename).join('\n')
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${favoriteListName || 'Favoriten'} — Liste.txt`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   // Download the filenames of private photos as a plain-text list
@@ -2053,6 +2070,13 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <button
+                  onClick={(e) => { e.stopPropagation(); setMarkedModal({ kind: 'favorites', index: null }) }}
+                  className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                >
+                  <LayoutGrid className="w-3 h-3" />Alle ansehen
+                </button>
+                <button
                   onClick={(e) => { e.stopPropagation(); downloadFavorites() }}
                   disabled={downloadingFavorites}
                   className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg text-white disabled:opacity-50"
@@ -2074,8 +2098,14 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                   </div>
                 )}
                 <div className="flex flex-wrap gap-1.5 pt-2">
-                  {favoritePhotos.slice(0, 20).map(photo => (
-                    <div key={photo.id} className="relative rounded-md overflow-hidden flex-shrink-0" style={{ width: 48, height: 48 }}>
+                  {favoritePhotos.slice(0, 20).map((photo, i) => (
+                    <button
+                      key={photo.id}
+                      onClick={() => setMarkedModal({ kind: 'favorites', index: i })}
+                      title={photo.filename}
+                      className="relative rounded-md overflow-hidden flex-shrink-0 transition-transform hover:scale-105 focus:outline-none"
+                      style={{ width: 64, height: 64 }}
+                    >
                       <img
                         src={getPhotoUrl(photo.thumbnail_url || photo.storage_url, 100, 70, 'cover')}
                         alt={photo.filename}
@@ -2083,12 +2113,16 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                         loading="lazy"
                         decoding="async"
                       />
-                    </div>
+                    </button>
                   ))}
                   {favoritePhotos.length > 20 && (
-                    <div className="rounded-md flex items-center justify-center text-[11px] font-semibold flex-shrink-0" style={{ width: 48, height: 48, background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                    <button
+                      onClick={() => setMarkedModal({ kind: 'favorites', index: null })}
+                      className="rounded-md flex items-center justify-center text-[12px] font-semibold flex-shrink-0 transition-colors hover:brightness-95"
+                      style={{ width: 64, height: 64, background: 'var(--bg-hover)', color: 'var(--text-primary)' }}
+                    >
                       +{favoritePhotos.length - 20}
-                    </div>
+                    </button>
                   )}
                 </div>
               </div>
@@ -2119,6 +2153,13 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <button
+                  onClick={(e) => { e.stopPropagation(); setMarkedModal({ kind: 'private', index: null }) }}
+                  className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                >
+                  <LayoutGrid className="w-3 h-3" />Alle ansehen
+                </button>
+                <button
                   onClick={(e) => { e.stopPropagation(); downloadPrivateList() }}
                   className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
@@ -2147,8 +2188,14 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                   </div>
                 )}
                 <div className="flex flex-wrap gap-1.5 pt-2">
-                  {privatePhotos.slice(0, 20).map(photo => (
-                    <div key={photo.id} className="relative rounded-md overflow-hidden flex-shrink-0" style={{ width: 48, height: 48 }}>
+                  {privatePhotos.slice(0, 20).map((photo, i) => (
+                    <button
+                      key={photo.id}
+                      onClick={() => setMarkedModal({ kind: 'private', index: i })}
+                      title={photo.filename}
+                      className="relative rounded-md overflow-hidden flex-shrink-0 transition-transform hover:scale-105 focus:outline-none"
+                      style={{ width: 64, height: 64 }}
+                    >
                       <img
                         src={getPhotoUrl(photo.thumbnail_url || photo.storage_url, 100, 70, 'cover')}
                         alt={photo.filename}
@@ -2156,17 +2203,41 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                         loading="lazy"
                         decoding="async"
                       />
-                    </div>
+                    </button>
                   ))}
                   {privatePhotos.length > 20 && (
-                    <div className="rounded-md flex items-center justify-center text-[11px] font-semibold flex-shrink-0" style={{ width: 48, height: 48, background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                    <button
+                      onClick={() => setMarkedModal({ kind: 'private', index: null })}
+                      className="rounded-md flex items-center justify-center text-[12px] font-semibold flex-shrink-0 transition-colors hover:brightness-95"
+                      style={{ width: 64, height: 64, background: 'var(--bg-hover)', color: 'var(--text-primary)' }}
+                    >
                       +{privatePhotos.length - 20}
-                    </div>
+                    </button>
                   )}
                 </div>
               </div>
             )}
           </div>
+        )
+      })()}
+
+      {markedModal && (() => {
+        const isFav = markedModal.kind === 'favorites'
+        const list = photos.filter(p => isFav ? p.is_favorite : p.is_private)
+        return (
+          <MarkedPhotosModal
+            kind={markedModal.kind}
+            title={isFav ? (favoriteListName || 'Favoriten') : 'Private Fotos'}
+            subtitle={isFav ? 'Vom Kunden als Favorit markiert' : 'Vom Kunden markiert — nur mit Kunden-Passwort sichtbar'}
+            photos={list}
+            initialIndex={markedModal.index}
+            onClose={() => setMarkedModal(null)}
+            onDownloadZip={isFav ? downloadFavorites : downloadPrivatePhotos}
+            downloadingZip={isFav ? downloadingFavorites : downloadingPrivate}
+            zipProgress={isFav ? favDownloadProgress : privDownloadProgress}
+            onDownloadList={isFav ? downloadFavoritesList : downloadPrivateList}
+            onUnmark={isFav ? undefined : togglePhotoPrivate}
+          />
         )
       })()}
 
