@@ -47,7 +47,18 @@ export async function POST(
     process.env.NEXT_PUBLIC_APP_URL ??
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
 
-  const cfWorkerUrl = process.env.CF_WORKER_URL?.trim()
+  // Galleries that sell photos: always build a fresh ZIP with the Vercel
+  // worker, which leaves out photos that are not paid. A ZIP built earlier
+  // (before photos were marked for sale or unlocked) must not be reused, and
+  // the external ZIP worker is not trusted to apply the sale filter.
+  const { count: saleCount } = await service
+    .from('photos')
+    .select('id', { count: 'exact', head: true })
+    .eq('gallery_id', galleryId)
+    .eq('for_sale', true)
+  const sellsPhotos = (saleCount ?? 0) > 0
+
+  const cfWorkerUrl = sellsPhotos ? undefined : process.env.CF_WORKER_URL?.trim()
   const triggerWorker = (jobId: string) => {
     const url = cfWorkerUrl
       ? cfWorkerUrl
@@ -84,7 +95,7 @@ export async function POST(
     .limit(1)
     .maybeSingle()
 
-  if (readyJob) {
+  if (readyJob && !sellsPhotos) {
     console.log(`[prepare] ZIPs exist — creating new job for ${email} (source: ${readyJob.id})`)
 
     // Resolve parts from new table or legacy JSONB
@@ -145,7 +156,7 @@ export async function POST(
     .limit(1)
     .maybeSingle()
 
-  if (activeJob) {
+  if (activeJob && !sellsPhotos) {
     console.log(`[prepare] job ${activeJob.id} still active — updating email/token`)
     await service
       .from('gallery_download_jobs')

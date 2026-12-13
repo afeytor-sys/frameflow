@@ -80,5 +80,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
       failed.push(p.id)
     }
   }
+  // ZIP links sent before these photos went on sale still contain the
+  // originals: let them expire so nobody downloads unpaid photos from them.
+  if (updated.length > 0) {
+    const now = new Date().toISOString()
+    const { error: expErr } = await admin
+      .from('gallery_download_jobs')
+      .update({ expires_at: now, token_expires_at: now })
+      .eq('gallery_id', galleryId)
+      .gt('token_expires_at', now)
+    if (expErr) console.error('[sale/photos] expire download links failed', expErr)
+  }
+
   return NextResponse.json({ updated, failed })
 }

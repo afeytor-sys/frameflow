@@ -122,6 +122,8 @@ async function processJob(supabase: Supabase, job: ClaimedJob): Promise<void> {
       .from('photos')
       .select('id, storage_url, filename, file_size')
       .eq('gallery_id', galleryId)
+      // Photos for sale stay out until they are paid
+      .or('for_sale.eq.false,sale_unlocked.eq.true')
       .order('display_order', { ascending: true }),
   ])
 
