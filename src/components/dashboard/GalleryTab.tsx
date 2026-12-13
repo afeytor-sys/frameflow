@@ -90,6 +90,7 @@ interface Gallery {
   typography_preset?: string | null
   sale_price_cents?: number | null
   sale_bundle_price_cents?: number | null
+  sale_free_count?: number | null
 }
 
 interface Props {
@@ -666,8 +667,8 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
       if (ok > 0) toast.success(forSale
         ? `${ok} ${ok === 1 ? 'Foto' : 'Fotos'} zum Kauf freigegeben`
         : `${ok} ${ok === 1 ? 'Foto ist' : 'Fotos sind'} wieder normal sichtbar`)
-      if (forSale && !gallery.sale_price_cents && !gallery.sale_bundle_price_cents) {
-        toast('Jetzt noch die Preise festlegen (Fotos zum Kauf)', { icon: '💶' })
+      if (forSale && !gallery.sale_price_cents && !gallery.sale_bundle_price_cents && !gallery.sale_free_count) {
+        toast('Jetzt noch Preise oder inklusive Fotos festlegen (Fotos zum Kauf)', { icon: '💶' })
       }
       fetch('/api/galleries/revalidate', {
         method: 'POST',
@@ -2175,6 +2176,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
           photos={photos}
           salePriceCents={gallery.sale_price_cents ?? null}
           saleBundlePriceCents={gallery.sale_bundle_price_cents ?? null}
+          saleFreeCount={gallery.sale_free_count ?? 0}
           galleryUrl={getGalleryUrl() || null}
           watermarkOpen={watermarkOpen}
           onWatermarkOpenChange={open => { setWatermarkOpen(open); if (!open) setPendingSaleIds(null) }}
@@ -2191,8 +2193,8 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
             const set = new Set(ids)
             setPhotos(prev => prev.map(p => set.has(p.id) ? { ...p, sale_unlocked: true } : p))
           }}
-          onPricesSaved={(price, bundle) => {
-            setGallery(g => g ? { ...g, sale_price_cents: price, sale_bundle_price_cents: bundle } : g)
+          onPricesSaved={(price, bundle, freeCount) => {
+            setGallery(g => g ? { ...g, sale_price_cents: price, sale_bundle_price_cents: bundle, sale_free_count: freeCount } : g)
             fetch('/api/galleries/revalidate', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

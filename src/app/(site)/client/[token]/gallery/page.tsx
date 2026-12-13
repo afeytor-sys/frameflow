@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft, Images, Download, Heart, Share2 } from 'lucide-react'
 import { getPhotoUrl } from '@/lib/utils'
 import GalleryViewer from '@/components/client-portal/GalleryViewer'
+import { freePhotosRemaining } from '@/lib/gallerySalesServer'
 import { maskSalePhotos, SALE_PHOTO_COLUMNS, type SaleFields } from '@/lib/gallerySales'
 import { getTheme } from '@/lib/galleryThemes'
 import { getGalleryStoreBanner } from '@/lib/store'
@@ -168,7 +169,8 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
 
   const storeBanner = await getGalleryStoreBanner(supabase, gallery.id)
   const { data: saleCfg } = await supabase
-    .from('galleries').select('sale_price_cents, sale_bundle_price_cents').eq('id', gallery.id).maybeSingle()
+    .from('galleries').select('sale_price_cents, sale_bundle_price_cents, sale_free_count').eq('id', gallery.id).maybeSingle()
+  const saleFreeRemaining = await freePhotosRemaining(supabase, gallery.id, saleCfg?.sale_free_count)
 
   return (
     <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: theme.fontFamily }}>
@@ -280,7 +282,7 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
             token={token}
             theme={theme}
             photoCount={sortedPhotos.length}
-            sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents } : null}
+            sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents, freeTotal: saleCfg.sale_free_count ?? 0, freeRemaining: saleFreeRemaining } : null}
             tagsEnabled={Array.isArray((gallery as { tags_enabled?: string[] | null }).tags_enabled) ? ((gallery as { tags_enabled?: string[] | null }).tags_enabled?.length ?? 0) > 0 : true}
           />
         )}

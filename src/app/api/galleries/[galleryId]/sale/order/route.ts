@@ -3,8 +3,9 @@ import { cookies } from 'next/headers'
 import { createServiceClient } from '@/lib/supabase/service'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { galleryAccessCookieName, verifyGalleryAccess } from '@/lib/galleryAccess'
-import { isLocked, salePaymentReference, salePrice } from '@/lib/gallerySales'
-import { sendOrderPlacedEmails } from '@/lib/gallerySaleEmails'
+import { isLocked, salePaymentReference, saleQuote } from '@/lib/gallerySales'
+import { freePhotosRemaining, freePhotosUsed } from '@/lib/gallerySalesServer'
+import { sendOrderPlacedEmails, sendFreeSelectionEmails } from '@/lib/gallerySaleEmails'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -13,7 +14,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Body: { name, email, photoIds: string[], all?: boolean, path?: string }
 // A visitor orders watermarked photos. The price is computed here, never
 // taken from the browser. Payment is by bank transfer; the photographer
-// unlocks the photos once the money arrives.
+// unlocks the photos once the money arrives. Photos the gallery includes for
+// free (sale_free_count) are unlocked at once.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ galleryId: string }> }) {
   const { galleryId } = await params
   if (!UUID_RE.test(galleryId)) return NextResponse.json({ error: 'not_found' }, { status: 404 })
@@ -33,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
   const supabase = createServiceClient()
   const { data: gallery } = await supabase
     .from('galleries')
-    .select('id, title, photographer_id, password, guest_password, expires_at, status, sale_price_cents, sale_bundle_price_cents')
+    .select('id, title, photographer_id, password, guest_password, expires_at, status, sale_price_cents, sale_bundle_price_cents, sale_free_count')
     .eq('id', galleryId)
     .maybeSingle()
   if (!gallery) return NextResponse.json({ error: 'not_found' }, { status: 404 })
@@ -63,36 +65,58 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
   if (locked.length === 0) return NextResponse.json({ error: 'Keine Fotos zum Kauf verfügbar.' }, { status: 400 })
 
   const lockedIds = new Set(locked.map(p => p.id))
-  let photoIds = wantAll ? [...lockedIds] : [...new Set(requested)].filter(id => lockedIds.has(id))
+  // Cart order matters: the first photos use up the free quota
+  const picked = [...new Set(requested)].filter(id => lockedIds.has(id))
+  let photoIds = wantAll ? [...picked, ...[...lockedIds].filter(id => !picked.includes(id))] : picked
   if (photoIds.length === 0) return NextResponse.json({ error: 'Diese Fotos sind nicht mehr verfügbar.' }, { status: 400 })
 
-  const price = salePrice(photoIds.length, lockedIds.size, gallery.sale_price_cents, gallery.sale_bundle_price_cents)
-  if (price.isBundle) photoIds = [...lockedIds]
-  if (price.totalCents <= 0) return NextResponse.json({ error: 'Für diese Galerie ist noch kein Preis hinterlegt.' }, { status: 400 })
+  const freeRemaining = await freePhotosRemaining(supabase, galleryId, gallery.sale_free_count)
+  const quote = saleQuote(photoIds.length, lockedIds.size, freeRemaining, gallery.sale_price_cents, gallery.sale_bundle_price_cents)
+  // The first photos of the cart (in the client's order) come from the free quota
+  const freeIds = photoIds.slice(0, quote.freeCount)
+  if (quote.isBundle) photoIds = [...freeIds, ...[...lockedIds].filter(id => !freeIds.includes(id))]
+  if (quote.paidCount > 0 && quote.totalCents <= 0) return NextResponse.json({ error: 'Für weitere Fotos ist noch kein Preis hinterlegt.' }, { status: 400 })
 
   const { data: photographer } = await supabase
     .from('photographers')
     .select('studio_name, full_name, email, bank_account_holder, bank_name, bank_iban, bank_bic')
     .eq('id', gallery.photographer_id)
     .single()
-  if (!photographer?.bank_iban) return NextResponse.json({ error: 'Der Fotograf hat noch keine Bankverbindung hinterlegt.' }, { status: 400 })
+  if (!photographer) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+  if (quote.totalCents > 0 && !photographer.bank_iban) return NextResponse.json({ error: 'Der Fotograf hat noch keine Bankverbindung hinterlegt.' }, { status: 400 })
 
   const orderId = crypto.randomUUID()
   const reference = salePaymentReference(orderId)
+  const onlyFree = quote.totalCents === 0
+  const now = new Date().toISOString()
   const { error } = await supabase.from('gallery_orders').insert({
     id: orderId,
     photographer_id: gallery.photographer_id,
     gallery_id: gallery.id,
     photo_ids: photoIds,
-    is_bundle: price.isBundle,
+    free_photo_ids: freeIds,
+    is_bundle: quote.isBundle,
     client_name: name,
     client_email: email,
-    total_cents: price.totalCents,
+    total_cents: quote.totalCents,
     payment_reference: reference,
+    ...(onlyFree ? { status: 'paid', paid_at: now } : {}),
   })
   if (error) {
     console.error('[sale/order] insert failed', error)
     return NextResponse.json({ error: 'Bestellung konnte nicht gespeichert werden.' }, { status: 500 })
+  }
+
+  // Two visitors claiming the last free photos at the same moment: whoever
+  // went over the quota loses the free part.
+  if (freeIds.length > 0 && (await freePhotosUsed(supabase, galleryId)) > (gallery.sale_free_count ?? 0)) {
+    await supabase.from('gallery_orders').delete().eq('id', orderId)
+    return NextResponse.json({ error: 'Die inklusiven Fotos wurden gerade schon ausgewählt. Bitte Seite neu laden.' }, { status: 409 })
+  }
+
+  if (freeIds.length > 0) {
+    const { error: unlockErr } = await supabase.from('photos').update({ sale_unlocked: true }).eq('gallery_id', galleryId).in('id', freeIds)
+    if (unlockErr) console.error('[sale/order] unlock free failed', unlockErr)
   }
 
   const bank = {
@@ -101,23 +125,33 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
     iban: photographer.bank_iban, bic: photographer.bank_bic,
   }
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://fotonizer.com'
-  await sendOrderPlacedEmails({
+  const common = {
     studio: photographer.studio_name || photographer.full_name || 'Dein Fotograf',
     photographerEmail: photographer.email,
     clientName: name,
     clientEmail: email,
     galleryTitle: gallery.title || 'Galerie',
     galleryUrl: path ? `${appUrl}${path}` : appUrl,
-    photoCount: photoIds.length,
-    isBundle: price.isBundle,
-    totalCents: price.totalCents,
-    reference,
-    bank,
     galleryId: gallery.id,
-    orderId,
-  })
+  }
+  if (onlyFree) {
+    await sendFreeSelectionEmails({ ...common, freeCount: freeIds.length })
+  } else {
+    await sendOrderPlacedEmails({
+      ...common,
+      photoCount: quote.paidCount,
+      freeCount: freeIds.length,
+      isBundle: quote.isBundle,
+      totalCents: quote.totalCents,
+      reference,
+      bank,
+      orderId,
+    })
+  }
 
   return NextResponse.json({
-    orderId, reference, totalCents: price.totalCents, isBundle: price.isBundle, photoCount: photoIds.length, bank,
+    orderId, reference, totalCents: quote.totalCents, isBundle: quote.isBundle,
+    photoCount: quote.paidCount, freeCount: freeIds.length, freeIds,
+    bank: onlyFree ? null : bank,
   }, { status: 201, headers: { 'Cache-Control': 'no-store' } })
 }

@@ -44,6 +44,8 @@ export async function sendOrderPlacedEmails(o: {
   galleryTitle: string
   galleryUrl: string
   photoCount: number
+  /** Included photos picked in the same order (already unlocked) */
+  freeCount?: number
   isBundle: boolean
   totalCents: number
   reference: string
@@ -52,9 +54,14 @@ export async function sendOrderPlacedEmails(o: {
   orderId: string
 }) {
   const what = o.isBundle ? `alle ${o.photoCount} zusätzlichen Fotos` : `${o.photoCount} ${o.photoCount === 1 ? 'Foto' : 'Fotos'}`
+  const free = o.freeCount ?? 0
+  const freeLine = free > 0
+    ? `<p>${free === 1 ? 'Dein inklusives Foto ist' : `Deine ${free} inklusiven Fotos sind`} schon freigeschaltet und ${free === 1 ? 'kann' : 'können'} heruntergeladen werden.</p>`
+    : ''
   const clientHtml = shell(o.studio, 'Danke für deine Bestellung!', `
     <p>Hallo ${esc(o.clientName)},</p>
     <p>du hast in der Galerie <strong>${esc(o.galleryTitle)}</strong> ${what} bestellt.</p>
+    ${freeLine}
     <p>Bitte überweise den Betrag mit diesem Verwendungszweck:</p>
     ${bankTable(o.bank, o.totalCents, o.reference)}
     <div style="text-align:center;margin:8px 0 16px;">
@@ -75,7 +82,7 @@ export async function sendOrderPlacedEmails(o: {
 
   if (o.photographerEmail) {
     const html = shell('Fotonizer', 'Neue Fotobestellung', `
-      <p><strong>${esc(o.clientName)}</strong> (${esc(o.clientEmail)}) hat in <strong>${esc(o.galleryTitle)}</strong> ${what} bestellt.</p>
+      <p><strong>${esc(o.clientName)}</strong> (${esc(o.clientEmail)}) hat in <strong>${esc(o.galleryTitle)}</strong> ${what} bestellt${free > 0 ? ` und ${free} inklusive ${free === 1 ? 'Foto' : 'Fotos'} ausgewählt (schon freigeschaltet)` : ''}.</p>
       <p>Betrag: <strong>${formatEuro(o.totalCents)}</strong> · Verwendungszweck: <strong>${esc(o.reference)}</strong></p>
       <p>Sobald das Geld da ist, klicke in der Galerie auf „Bezahlt“. Die Fotos werden dann automatisch freigeschaltet.</p>
       <p style="margin-top:24px;"><a href="${APP_URL}/dashboard/galleries/${o.galleryId}" style="display:inline-block;background:#1A1A18;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">Galerie öffnen</a></p>`)
@@ -108,4 +115,42 @@ export async function sendOrderPaidEmail(o: {
     subject: `Deine Fotos sind freigeschaltet – ${o.galleryTitle}`,
     html,
   }).catch(err => console.error('[sale] paid email failed', err))
+}
+
+/** The client picked only included photos: they are unlocked already. */
+export async function sendFreeSelectionEmails(o: {
+  studio: string
+  photographerEmail: string | null
+  clientName: string
+  clientEmail: string
+  galleryTitle: string
+  galleryUrl: string
+  galleryId: string
+  freeCount: number
+}) {
+  const n = `${o.freeCount} ${o.freeCount === 1 ? 'Foto' : 'Fotos'}`
+  const html = shell(o.studio, 'Deine Auswahl ist freigeschaltet', `
+    <p>Hallo ${esc(o.clientName)},</p>
+    <p>danke für deine Auswahl! ${o.freeCount === 1 ? 'Dein Foto' : `Deine ${n}`} in der Galerie <strong>${esc(o.galleryTitle)}</strong> ${o.freeCount === 1 ? 'ist' : 'sind'} jetzt ohne Wasserzeichen und in voller Auflösung verfügbar.</p>
+    <p>Weitere Fotos kannst du jederzeit in der Galerie dazukaufen.</p>
+    <p style="margin-top:24px;"><a href="${o.galleryUrl}" style="display:inline-block;background:#1A1A18;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">Zur Galerie</a></p>`)
+  await resend.emails.send({
+    from: `${o.studio} <noreply@fotonizer.com>`,
+    to: o.clientEmail,
+    replyTo: o.photographerEmail || undefined,
+    subject: `Deine Fotos sind freigeschaltet – ${o.galleryTitle}`,
+    html,
+  }).catch(err => console.error('[sale] free selection email failed', err))
+
+  if (o.photographerEmail) {
+    const ph = shell('Fotonizer', 'Kunde hat Fotos ausgewählt', `
+      <p><strong>${esc(o.clientName)}</strong> (${esc(o.clientEmail)}) hat in <strong>${esc(o.galleryTitle)}</strong> ${n} aus den inklusiven Fotos ausgewählt. Sie sind schon freigeschaltet.</p>
+      <p style="margin-top:24px;"><a href="${APP_URL}/dashboard/galleries/${o.galleryId}" style="display:inline-block;background:#1A1A18;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">Galerie öffnen</a></p>`)
+    await resend.emails.send({
+      from: 'Fotonizer <noreply@fotonizer.com>',
+      to: o.photographerEmail,
+      subject: `${o.clientName} hat ${n} ausgewählt – ${o.galleryTitle}`,
+      html: ph,
+    }).catch(err => console.error('[sale] free selection photographer email failed', err))
+  }
 }

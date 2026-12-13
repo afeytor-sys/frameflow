@@ -76,6 +76,7 @@ export default async function GalleryDetailPage({ params }: { params: Promise<{ 
         tags_enabled: Array.isArray(gallery.tags_enabled) ? (gallery.tags_enabled as string[]) : null,
         sale_price_cents: (gallery.sale_price_cents as number | null) ?? null,
         sale_bundle_price_cents: (gallery.sale_bundle_price_cents as number | null) ?? null,
+        sale_free_count: (gallery.sale_free_count as number | null) ?? 0,
       }}
       projectId={project?.id ?? null}
       projectTitle={project?.title ?? null}

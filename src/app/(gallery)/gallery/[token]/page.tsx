@@ -9,6 +9,7 @@ import GalleryPasswordGate, { type GateCover } from './GalleryPasswordGate'
 import { getGalleryStoreBanner } from '@/lib/store'
 import StoreBanner from '@/components/client-portal/StoreBanner'
 import { getPhotoUrl } from '@/lib/utils'
+import { freePhotosRemaining } from '@/lib/gallerySalesServer'
 import { maskSalePhotos, visibleUrl, SALE_PHOTO_COLUMNS, type SaleFields } from '@/lib/gallerySales'
 import { galleryAccessCookieName, verifyGalleryAccess, type GalleryAccessLevel } from '@/lib/galleryAccess'
 import { cookies } from 'next/headers'
@@ -468,7 +469,8 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   // and renderGallery's body reads storeBanner from this closure.
   const storeBanner = await getGalleryStoreBanner(supabase, gallery.id)
   const { data: saleCfg } = await supabase
-    .from('galleries').select('sale_price_cents, sale_bundle_price_cents').eq('id', gallery.id).maybeSingle()
+    .from('galleries').select('sale_price_cents, sale_bundle_price_cents, sale_free_count').eq('id', gallery.id).maybeSingle()
+  const saleFreeRemaining = await freePhotosRemaining(supabase, gallery.id, saleCfg?.sale_free_count)
 
   function renderGallery(sortedPhotos: typeof allPhotos, fullAccess = false) {
     // Search cover in ALL photos (not just sortedPhotos) so private cover photos
@@ -744,7 +746,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
               photoCount={sortedPhotos.length}
               isPublic={true}
               canMarkPrivate={fullAccess}
-              sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents } : null}
+              sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents, freeTotal: saleCfg.sale_free_count ?? 0, freeRemaining: saleFreeRemaining } : null}
               tagsEnabled={tagsEnabled}
               spacingDensity={spacingDensity}
             />

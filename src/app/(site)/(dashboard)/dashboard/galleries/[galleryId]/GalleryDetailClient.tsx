@@ -27,6 +27,7 @@ interface Gallery {
   tags_enabled?: string[] | null
   sale_price_cents?: number | null
   sale_bundle_price_cents?: number | null
+  sale_free_count?: number | null
 }
 
 interface Props {

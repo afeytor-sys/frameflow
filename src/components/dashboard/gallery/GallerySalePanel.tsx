@@ -12,6 +12,7 @@ import WatermarkModal, { type WatermarkState } from './WatermarkModal'
 type Order = {
   id: string
   photo_ids: string[]
+  free_photo_ids: string[] | null
   is_bundle: boolean
   client_name: string
   client_email: string
@@ -28,10 +29,19 @@ const toCents = (v: string) => {
   const n = Number(v.replace(',', '.'))
   return v.trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100)
 }
+const plural = (n: number) => `${n} ${n === 1 ? 'Foto' : 'Fotos'}`
+function orderLabel(o: { photo_ids: string[]; free_photo_ids: string[] | null; is_bundle: boolean }) {
+  const free = o.free_photo_ids?.length ?? 0
+  const paid = o.photo_ids.length - free
+  const parts = []
+  if (free > 0) parts.push(`${plural(free)} inklusive`)
+  if (paid > 0) parts.push(o.is_bundle ? (free > 0 ? `alle weiteren ${paid}` : `Alle ${plural(paid)}`) : `${plural(paid)} gekauft`)
+  return parts.join(' + ')
+}
 const toEuroInput = (c: number | null | undefined) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','))
 
 export default function GallerySalePanel({
-  galleryId, photographerId, studioName, photos, salePriceCents, saleBundlePriceCents,
+  galleryId, photographerId, studioName, photos, salePriceCents, saleBundlePriceCents, saleFreeCount,
   galleryUrl, watermarkOpen, onWatermarkOpenChange, onWatermarkSaved, onUnlocked, onPricesSaved,
 }: {
   galleryId: string
@@ -40,18 +50,20 @@ export default function GallerySalePanel({
   photos: SalePhoto[]
   salePriceCents: number | null
   saleBundlePriceCents: number | null
+  saleFreeCount: number
   galleryUrl: string | null
   watermarkOpen: boolean
   onWatermarkOpenChange: (open: boolean) => void
   /** Called after the watermark changed, with whether one existed before. */
   onWatermarkSaved: (hadOne: boolean) => void
   onUnlocked: (photoIds: string[]) => void
-  onPricesSaved: (price: number | null, bundle: number | null) => void
+  onPricesSaved: (price: number | null, bundle: number | null, freeCount: number) => void
 }) {
   const supabase = createClient()
   const [expanded, setExpanded] = useState(false)
   const [price, setPrice] = useState(toEuroInput(salePriceCents))
   const [bundle, setBundle] = useState(toEuroInput(saleBundlePriceCents))
+  const [freeInput, setFreeInput] = useState(saleFreeCount > 0 ? String(saleFreeCount) : '')
   const [orders, setOrders] = useState<Order[]>([])
   const [busyOrder, setBusyOrder] = useState<string | null>(null)
   const [watermark, setWatermark] = useState<WatermarkState | null>(null)
@@ -65,7 +77,7 @@ export default function GallerySalePanel({
   const loadOrders = useCallback(async () => {
     const { data } = await supabase
       .from('gallery_orders')
-      .select('id, photo_ids, is_bundle, client_name, client_email, total_cents, payment_reference, status, created_at, paid_at')
+      .select('id, photo_ids, free_photo_ids, is_bundle, client_name, client_email, total_cents, payment_reference, status, created_at, paid_at')
       .eq('gallery_id', galleryId)
       .order('created_at', { ascending: false })
     const list = (data as Order[]) ?? []
@@ -95,11 +107,12 @@ export default function GallerySalePanel({
 
   const savePrices = async () => {
     const p = toCents(price), b = toCents(bundle)
-    if (p === salePriceCents && b === saleBundlePriceCents) return
-    const { error } = await supabase.from('galleries').update({ sale_price_cents: p, sale_bundle_price_cents: b }).eq('id', galleryId)
-    if (error) { toast.error('Preise konnten nicht gespeichert werden'); return }
-    toast.success('Preise gespeichert')
-    onPricesSaved(p, b)
+    const f = Math.min(1000, Math.max(0, Math.floor(Number(freeInput) || 0)))
+    if (p === salePriceCents && b === saleBundlePriceCents && f === saleFreeCount) return
+    const { error } = await supabase.from('galleries').update({ sale_price_cents: p, sale_bundle_price_cents: b, sale_free_count: f }).eq('id', galleryId)
+    if (error) { toast.error('Einstellungen konnten nicht gespeichert werden'); return }
+    toast.success('Gespeichert')
+    onPricesSaved(p, b, f)
   }
 
   const orderAction = async (order: Order, action: 'paid' | 'cancel') => {
@@ -181,6 +194,12 @@ export default function GallerySalePanel({
           )}
           <div className="flex flex-wrap items-end gap-3 pt-3">
             <label className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              Inklusive Fotos
+              <div className="relative mt-1">
+                <input value={freeInput} onChange={e => setFreeInput(e.target.value.replace(/\D/g, ''))} onBlur={savePrices} inputMode="numeric" placeholder="0" className="input-base w-24" />
+              </div>
+            </label>
+            <label className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
               Preis pro Foto
               <div className="relative mt-1">
                 <input value={price} onChange={e => setPrice(e.target.value)} onBlur={savePrices} inputMode="decimal" placeholder="z. B. 8,00" className="input-base w-32 pr-7" />
@@ -188,14 +207,14 @@ export default function GallerySalePanel({
               </div>
             </label>
             <label className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-              Preis für alle {open > 0 ? open : ''} Fotos
+              {saleFreeCount > 0 ? 'Preis für alle weiteren' : `Preis für alle ${open > 0 ? open : ''} Fotos`}
               <div className="relative mt-1">
                 <input value={bundle} onChange={e => setBundle(e.target.value)} onBlur={savePrices} inputMode="decimal" placeholder="optional" className="input-base w-32 pr-7" />
                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px]">€</span>
               </div>
             </label>
             <p className="text-[11px] pb-2 max-w-xs" style={{ color: 'var(--text-muted)' }}>
-              Kunden sehen diese Fotos mit Wasserzeichen und können sie einzeln oder alle zusammen kaufen. Bezahlung per Überweisung.
+              Kunden sehen diese Fotos mit Wasserzeichen. „Inklusive“ dürfen sie gratis auswählen (sofort freigeschaltet), weitere kaufen sie einzeln oder alle zusammen per Überweisung.
             </p>
           </div>
 
@@ -205,9 +224,9 @@ export default function GallerySalePanel({
                 <div key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-[12px]" style={{ borderTop: '1px solid var(--border-color)' }}>
                   <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{o.client_name}</span>
                   <span style={{ color: 'var(--text-muted)' }}>{o.client_email}</span>
-                  <span style={{ color: 'var(--text-muted)' }}>{o.is_bundle ? `Alle ${o.photo_ids.length} Fotos` : `${o.photo_ids.length} ${o.photo_ids.length === 1 ? 'Foto' : 'Fotos'}`}</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{orderLabel(o)}</span>
                   <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{formatEuro(o.total_cents)}</span>
-                  <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>{o.payment_reference}</span>
+                  {o.total_cents > 0 && <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>{o.payment_reference}</span>}
                   <span style={{ color: 'var(--text-muted)' }}>{new Date(o.created_at).toLocaleDateString('de-DE')}</span>
                   <div className="ml-auto flex items-center gap-1.5">
                     {o.status === 'pending' ? (
@@ -220,7 +239,7 @@ export default function GallerySalePanel({
                         </button>
                       </>
                     ) : o.status === 'paid' ? (
-                      <span className="flex items-center gap-1 font-semibold" style={{ color: '#059669' }}><Check className="w-3 h-3" />Bezahlt{o.paid_at ? ` am ${new Date(o.paid_at).toLocaleDateString('de-DE')}` : ''}</span>
+                      <span className="flex items-center gap-1 font-semibold" style={{ color: '#059669' }}><Check className="w-3 h-3" />{o.total_cents === 0 ? 'Freigeschaltet' : 'Bezahlt'}{o.paid_at ? ` am ${new Date(o.paid_at).toLocaleDateString('de-DE')}` : ''}</span>
                     ) : (
                       <span style={{ color: 'var(--text-muted)' }}>Storniert</span>
                     )}

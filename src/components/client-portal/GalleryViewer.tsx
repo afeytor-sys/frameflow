@@ -157,6 +157,7 @@ interface PhotoCardProps {
   onToggleTagMenu: (id: string | null) => void
   inCart: boolean
   salePriceCents: number | null
+  saleFreeMode: boolean
   onToggleCart: (photoId: string) => void
 }
 
@@ -165,7 +166,7 @@ const PhotoCard = memo(function PhotoCard({
   thumbWidth, thumbQuality, showTagMenu,
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
-  inCart, salePriceCents, onToggleCart,
+  inCart, salePriceCents, saleFreeMode, onToggleCart,
 }: PhotoCardProps) {
   return (
     <div
@@ -256,7 +257,7 @@ const PhotoCard = memo(function PhotoCard({
       </div>
       {photo.locked && (
         <div className="absolute bottom-2 left-2 z-10">
-          <SaleBadge inCart={inCart} priceCents={salePriceCents} onToggle={() => onToggleCart(photo.id)} />
+          <SaleBadge inCart={inCart} priceCents={salePriceCents} freeMode={saleFreeMode} onToggle={() => onToggleCart(photo.id)} />
         </div>
       )}
       <div className="absolute top-2 left-2 flex items-center gap-1">
@@ -278,6 +279,7 @@ const PhotoCard = memo(function PhotoCard({
   prev.photo.locked === next.photo.locked &&
   prev.inCart === next.inCart &&
   prev.salePriceCents === next.salePriceCents &&
+  prev.saleFreeMode === next.saleFreeMode &&
   prev.index === next.index &&
   prev.thumbWidth === next.thumbWidth &&
   prev.thumbQuality === next.thumbQuality &&
@@ -337,6 +339,7 @@ interface MasonryCardProps {
   onToggleTagMenu: (id: string | null) => void
   inCart: boolean
   salePriceCents: number | null
+  saleFreeMode: boolean
   onToggleCart: (photoId: string) => void
 }
 
@@ -345,7 +348,7 @@ const MasonryCard = memo(function MasonryCard({
   thumbWidth, thumbQuality, showTagMenu,
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
-  inCart, salePriceCents, onToggleCart,
+  inCart, salePriceCents, saleFreeMode, onToggleCart,
 }: MasonryCardProps) {
   const [ratio, setRatio] = useState<number | null>(() => photoRatios.get(photo.id) ?? null)
   const [loaded, setLoaded] = useState(false)
@@ -451,7 +454,7 @@ const MasonryCard = memo(function MasonryCard({
       </div>
       {photo.locked && (
         <div className="absolute bottom-2 left-2 z-10">
-          <SaleBadge inCart={inCart} priceCents={salePriceCents} onToggle={() => onToggleCart(photo.id)} />
+          <SaleBadge inCart={inCart} priceCents={salePriceCents} freeMode={saleFreeMode} onToggle={() => onToggleCart(photo.id)} />
         </div>
       )}
       <div className="absolute top-2 left-2 flex items-center gap-1">
@@ -473,6 +476,7 @@ const MasonryCard = memo(function MasonryCard({
   prev.photo.locked === next.photo.locked &&
   prev.inCart === next.inCart &&
   prev.salePriceCents === next.salePriceCents &&
+  prev.saleFreeMode === next.saleFreeMode &&
   prev.index === next.index &&
   prev.thumbWidth === next.thumbWidth &&
   prev.thumbQuality === next.thumbQuality &&
@@ -506,8 +510,8 @@ export default function GalleryViewer({
 
   // ── Photos for sale: cart (kept per gallery in localStorage) ─────
   const lockedIds = useMemo(() => photos.filter(p => p.locked).map(p => p.id), [photos])
-  const saleActive = !!sale && lockedIds.length > 0 && ((sale.pricePerPhotoCents ?? 0) > 0 || (sale.bundlePriceCents ?? 0) > 0)
-  const salePriceCents = sale?.pricePerPhotoCents ?? null
+  const freeRemaining = sale?.freeRemaining ?? 0
+  const saleActive = !!sale && lockedIds.length > 0 && ((sale.pricePerPhotoCents ?? 0) > 0 || (sale.bundlePriceCents ?? 0) > 0 || freeRemaining > 0)
   const cartKey = `fotonizer_cart_${galleryId}`
   const [cart, setCart] = useState<string[]>([])
   useEffect(() => {
@@ -517,6 +521,9 @@ export default function GalleryViewer({
     } catch { /* ignore */ }
   }, [cartKey, lockedIds])
   const cartSet = useMemo(() => new Set(cart), [cart])
+  // While included photos are left, the next photo added costs nothing
+  const salePriceCents = cart.length < freeRemaining ? 0 : (sale?.pricePerPhotoCents ?? null)
+  const saleFreeMode = freeRemaining > 0
   const updateCart = useCallback((next: string[] | ((cur: string[]) => string[])) => {
     setCart(cur => {
       const value = typeof next === 'function' ? next(cur) : next
@@ -1693,6 +1700,7 @@ export default function GalleryViewer({
               onDownload={handleDownload}
               inCart={cartSet.has(photo.id)}
               salePriceCents={salePriceCents}
+              saleFreeMode={saleFreeMode}
               onToggleCart={handleToggleCart}
               onTogglePrivate={handleTogglePriv}
               onToggleTagMenu={handleTagMenu}
@@ -1727,6 +1735,7 @@ export default function GalleryViewer({
                     onDownload={handleDownload}
                     inCart={cartSet.has(photo.id)}
                     salePriceCents={salePriceCents}
+                    saleFreeMode={saleFreeMode}
                     onToggleCart={handleToggleCart}
                     onTogglePrivate={handleTogglePriv}
                     onToggleTagMenu={handleTagMenu}
@@ -1784,7 +1793,7 @@ export default function GalleryViewer({
             <span className="text-white/70 text-[13px] tracking-[0.08em] tabular-nums">{lightboxIndex + 1} <span className="text-white/35">/ {filteredPhotos.length}</span></span>
             <div className="flex items-center gap-2">
               {currentPhoto.locked && saleActive && (
-                <SaleBadge large inCart={cartSet.has(currentPhoto.id)} priceCents={salePriceCents} onToggle={() => handleToggleCart(currentPhoto.id)} />
+                <SaleBadge large inCart={cartSet.has(currentPhoto.id)} priceCents={salePriceCents} freeMode={saleFreeMode} onToggle={() => handleToggleCart(currentPhoto.id)} />
               )}
               {downloadEnabled && !currentPhoto.locked && (
                 <button onClick={() => downloadPhoto(currentPhoto)} className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm transition-all">

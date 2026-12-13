@@ -43,9 +43,8 @@ export function salePaymentReference(orderId: string) {
 }
 
 /**
- * Price for a set of locked photos. When a bundle price exists and buying all
- * locked photos (or the single-photo total reaches the bundle price), the
- * bundle wins.
+ * Price for a set of locked photos. When a bundle price exists and the
+ * single-photo total reaches it, the bundle wins and covers all locked photos.
  */
 export function salePrice(
   count: number,
@@ -54,10 +53,31 @@ export function salePrice(
   bundlePriceCents: number | null,
 ): { totalCents: number; isBundle: boolean } {
   const single = (pricePerPhotoCents ?? 0) * count
-  if (bundlePriceCents != null && bundlePriceCents > 0 && count > 0 && (count >= totalLocked || single >= bundlePriceCents)) {
+  if (bundlePriceCents != null && bundlePriceCents > 0 && count > 0 && single >= bundlePriceCents) {
     return { totalCents: bundlePriceCents, isBundle: true }
   }
   return { totalCents: single, isBundle: false }
+}
+
+/**
+ * Price for a cart when the gallery includes some photos for free. The first
+ * `freeRemaining` photos cost nothing; the rest are priced with salePrice.
+ * With the bundle the client gets every locked photo (the free ones are still
+ * unlocked right away).
+ */
+export function saleQuote(
+  count: number,
+  totalLocked: number,
+  freeRemaining: number,
+  pricePerPhotoCents: number | null,
+  bundlePriceCents: number | null,
+): { freeCount: number; paidCount: number; totalCents: number; isBundle: boolean } {
+  const freeCount = Math.min(count, Math.max(0, freeRemaining))
+  const paidCount = count - freeCount
+  if (paidCount === 0) return { freeCount, paidCount: 0, totalCents: 0, isBundle: false }
+  const paidLocked = Math.max(0, totalLocked - freeCount)
+  const p = salePrice(paidCount, paidLocked, pricePerPhotoCents, bundlePriceCents)
+  return { freeCount, paidCount: p.isBundle ? paidLocked : paidCount, totalCents: p.totalCents, isBundle: p.isBundle }
 }
 
 export function formatEuro(cents: number) {
