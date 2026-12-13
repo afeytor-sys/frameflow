@@ -48,13 +48,14 @@ type OrderResult = {
 }
 
 export default function SaleCart({
-  galleryId, sale, cartIds, lockedCount, onAddAll, onClear, defaultName, defaultEmail,
+  galleryId, sale, cartIds, lockedCount, onAddAll, onSetCart, onClear, defaultName, defaultEmail,
 }: {
   galleryId: string
   sale: SaleConfig
   cartIds: string[]
   lockedCount: number
   onAddAll: () => void
+  onSetCart: (ids: string[]) => void
   onClear: () => void
   defaultName?: string
   defaultEmail?: string
@@ -66,6 +67,8 @@ export default function SaleCart({
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<OrderResult | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  // Cart before "Alle Fotos nehmen", so the client can go back to it
+  const [beforeAll, setBeforeAll] = useState<string[] | null>(null)
 
   const count = cartIds.length
   const freeRemaining = sale.freeRemaining ?? 0
@@ -211,6 +214,20 @@ export default function SaleCart({
                   {(freeCount > 0 && paidCount > 0) && (
                     <div className="flex pt-1.5 border-t border-black/10"><span>Gesamt</span><span className="ml-auto font-semibold">{formatEuro(totalCents)}</span></div>
                   )}
+                  {isBundle && (
+                    <button
+                      onClick={() => {
+                        if (beforeAll && beforeAll.length > 0 && beforeAll.length < lockedCount) { onSetCart(beforeAll); setBeforeAll(null) }
+                        else if (count >= lockedCount) { onClear(); setOpen(false) }
+                        else setOpen(false)
+                      }}
+                      className="text-[13px] underline underline-offset-2 text-black/60 hover:text-black"
+                    >
+                      {beforeAll && beforeAll.length > 0 && beforeAll.length < lockedCount
+                        ? `Doch nur meine ${beforeAll.length} ${beforeAll.length === 1 ? 'Foto' : 'Fotos'}`
+                        : 'Doch nur einzelne Fotos auswählen'}
+                    </button>
+                  )}
                   {isBundle && singleTotal > totalCents && count < lockedCount && (
                     <p className="text-emerald-700 text-[13px]">Das Paket ist günstiger als einzeln – du bekommst alle {lockedCount} Fotos.</p>
                   )}
@@ -223,7 +240,7 @@ export default function SaleCart({
                 </div>
 
                 {allQuote.isBundle && !isBundle && canBuy && (
-                  <button onClick={onAddAll} className="w-full flex items-center gap-2 px-4 py-3 rounded-xl border border-black/10 hover:bg-black/[0.03] text-[14px]">
+                  <button onClick={() => { setBeforeAll(cartIds); onAddAll() }} className="w-full flex items-center gap-2 px-4 py-3 rounded-xl border border-black/10 hover:bg-black/[0.03] text-[14px]">
                     <span>Alle {lockedCount} Fotos nehmen</span>
                     <span className="ml-auto font-semibold">{formatEuro(allQuote.totalCents)}</span>
                   </button>

@@ -1968,6 +1968,7 @@ export default function GalleryViewer({
           cartIds={cart}
           lockedCount={lockedIds.length}
           onAddAll={() => updateCart(lockedIds)}
+          onSetCart={ids => updateCart(ids)}
           onClear={() => updateCart([])}
           defaultName={clientName}
           defaultEmail={clientEmail}
