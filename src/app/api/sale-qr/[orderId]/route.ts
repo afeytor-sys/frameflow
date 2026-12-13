@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { QRCodeSVG } from 'qrcode.react'
-import sharp from 'sharp'
+import QRCode from 'qrcode'
 import { createServiceClient } from '@/lib/supabase/service'
 import { epcPayload } from '@/lib/gallerySales'
 
@@ -35,8 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
     name: ph.bank_account_holder || ph.studio_name || ph.full_name || '',
     iban: ph.bank_iban, bic: ph.bank_bic, amountCents: order.total_cents, reference: order.payment_reference,
   })
-  const svg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload, size: 480, level: 'M', marginSize: 2 }))
-  const png = await sharp(Buffer.from(svg)).png().toBuffer()
+  const png = await QRCode.toBuffer(payload, { type: 'png', width: 480, margin: 2, errorCorrectionLevel: 'M' })
   return new NextResponse(new Uint8Array(png), {
     headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' },
   })

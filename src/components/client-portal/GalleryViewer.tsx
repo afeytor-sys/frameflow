@@ -517,12 +517,13 @@ export default function GalleryViewer({
     } catch { /* ignore */ }
   }, [cartKey, lockedIds])
   const cartSet = useMemo(() => new Set(cart), [cart])
-  const updateCart = useCallback((next: string[]) => {
-    setCart(next)
-    try { localStorage.setItem(cartKey, JSON.stringify(next)) } catch { /* ignore */ }
+  const updateCart = useCallback((next: string[] | ((cur: string[]) => string[])) => {
+    setCart(cur => {
+      const value = typeof next === 'function' ? next(cur) : next
+      try { localStorage.setItem(cartKey, JSON.stringify(value)) } catch { /* ignore */ }
+      return value
+    })
   }, [cartKey])
-  const cartRef = useRef<string[]>(cart)
-  cartRef.current = cart
   // Watermarked previews (photos not paid yet) can't be saved with a right
   // click, by dragging them out or with a long press on phones. Their files
   // live under …/preview/ in storage, which also covers resized CDN URLs.
@@ -542,8 +543,7 @@ export default function GalleryViewer({
   }, [hasLocked])
 
   const handleToggleCart = useCallback((id: string) => {
-    const cur = cartRef.current
-    updateCart(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
+    updateCart(cur => cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
   }, [updateCart])
   // Always-current ref so useCallbacks don't need [photos] as a dep
   const photosRef = useRef<Photo[]>(photos)
@@ -1642,7 +1642,7 @@ export default function GalleryViewer({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[18px] font-bold leading-snug" style={{ color: theme?.text ?? '#111110' }}>
-                    Alle {photos.length} Fotos herunterladen
+                    Alle {photos.length - lockedIds.length} Fotos herunterladen
                   </p>
                   <p className="text-[16px] leading-snug mt-0.5 hidden sm:block" style={{ color: theme?.textMuted ?? '#7A7670' }}>
                     ZIP per E-Mail

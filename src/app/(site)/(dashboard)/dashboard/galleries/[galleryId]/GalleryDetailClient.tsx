@@ -25,6 +25,8 @@ interface Gallery {
   photo_download_count?: number
   design_theme?: string | null
   tags_enabled?: string[] | null
+  sale_price_cents?: number | null
+  sale_bundle_price_cents?: number | null
 }
 
 interface Props {
