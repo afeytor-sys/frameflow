@@ -48,7 +48,7 @@ type OrderResult = {
 }
 
 export default function SaleCart({
-  galleryId, sale, cartIds, lockedCount, onAddAll, onSetCart, onClear, defaultName, defaultEmail,
+  galleryId, sale, cartIds, lockedCount, onAddAll, onSetCart, onClear, defaultName, defaultEmail, open, onOpenChange,
 }: {
   galleryId: string
   sale: SaleConfig
@@ -56,11 +56,14 @@ export default function SaleCart({
   lockedCount: number
   onAddAll: () => void
   onSetCart: (ids: string[]) => void
+  /** The checkout modal is opened from outside too (cart button in the toolbar) */
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onClear: () => void
   defaultName?: string
   defaultEmail?: string
 }) {
-  const [open, setOpen] = useState(false)
+  const setOpen = onOpenChange
   const [name, setName] = useState(defaultName ?? '')
   const [email, setEmail] = useState(defaultEmail ?? '')
   const [submitting, setSubmitting] = useState(false)
@@ -199,6 +202,21 @@ export default function SaleCart({
                 )}
                 <p className="text-black/50 text-[13px]">Die Zahlungsdaten haben wir dir auch per E-Mail geschickt.</p>
                 <button onClick={() => (result.freeCount > 0 ? window.location.reload() : close())} className="w-full py-3 rounded-xl bg-[#111110] text-white font-semibold">Fertig</button>
+              </div>
+            ) : count === 0 ? (
+              <div className="space-y-4 text-[14px] leading-relaxed">
+                <p className="text-black/70">
+                  {freeRemaining > 0
+                    ? <>Du kannst noch <strong className="text-black">{freeRemaining} {freeRemaining === 1 ? 'Foto' : 'Fotos'} inklusive</strong> auswählen. Tippe bei deinen Favoriten auf „Auswählen“.</>
+                    : <>Noch keine Fotos im Warenkorb. Tippe bei den Fotos mit Wasserzeichen auf „Kaufen“.</>}
+                </p>
+                {allQuote.isBundle && canBuy && (
+                  <button onClick={() => { setBeforeAll([]); onAddAll() }} className="w-full flex items-center gap-2 px-4 py-3 rounded-xl border border-black/10 hover:bg-black/[0.03] text-[14px]">
+                    <span>Alle {lockedCount} Fotos nehmen</span>
+                    <span className="ml-auto font-semibold">{formatEuro(allQuote.totalCents)}</span>
+                  </button>
+                )}
+                <button onClick={close} className="w-full py-3 rounded-xl bg-[#111110] text-white font-semibold">Fotos ansehen</button>
               </div>
             ) : (
               <div className="space-y-4">

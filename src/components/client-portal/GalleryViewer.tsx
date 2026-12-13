@@ -6,7 +6,7 @@ import {
   Heart, Download, X, ChevronLeft, ChevronRight,
   ZoomIn, Loader2, Play, Pause, Maximize2,
   LayoutGrid, Columns2, AlignJustify, SlidersHorizontal, EyeOff,
-  Pencil, Trash2, Plus, Check,
+  Pencil, Trash2, Plus, Check, ShoppingBag,
 } from 'lucide-react'
 import { cn, getPhotoUrl } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -524,6 +524,9 @@ export default function GalleryViewer({
   // While included photos are left, the next photo added costs nothing
   const salePriceCents = cart.length < freeRemaining ? 0 : (sale?.pricePerPhotoCents ?? null)
   const saleFreeMode = freeRemaining > 0
+  const [cartOpen, setCartOpen] = useState(false)
+  const cartFreeUsed = Math.min(cart.length, freeRemaining)
+  const cartExtra = cart.length - cartFreeUsed
   const updateCart = useCallback((next: string[] | ((cur: string[]) => string[])) => {
     setCart(cur => {
       const value = typeof next === 'function' ? next(cur) : next
@@ -1610,6 +1613,28 @@ export default function GalleryViewer({
             <span className="hidden sm:inline">Slideshow</span>
           </button>
 
+          {/* Cart: how many photos are picked, and how many included are left */}
+          {saleActive && (
+            <button
+              onClick={() => setCartOpen(true)}
+              title={saleFreeMode ? `${cartFreeUsed} von ${freeRemaining} inklusiven Fotos ausgewählt` : 'Warenkorb'}
+              className="flex items-center gap-2 px-3 py-2 sm:py-1.5 rounded-xl text-[13.5px] sm:text-[12px] font-semibold transition-all"
+              style={cart.length > 0
+                ? { background: '#C4A47C', color: '#FFFFFF', border: '1px solid #C4A47C' }
+                : { background: 'transparent', color: tbText, border: `1px solid ${tbBorder}` }}
+            >
+              <ShoppingBag className="w-5 h-5 sm:w-4 sm:h-4" />
+              {saleFreeMode ? (
+                <span>
+                  {cartFreeUsed}/{freeRemaining}<span className="hidden sm:inline"> inklusive</span>
+                  {cartExtra > 0 && <span className="ml-1 opacity-70">+{cartExtra}</span>}
+                </span>
+              ) : (
+                <span>{cart.length > 0 ? cart.length : <span className="hidden sm:inline">Warenkorb</span>}</span>
+              )}
+            </button>
+          )}
+
         </div>
       </div>
 
@@ -1969,6 +1994,8 @@ export default function GalleryViewer({
           lockedCount={lockedIds.length}
           onAddAll={() => updateCart(lockedIds)}
           onSetCart={ids => updateCart(ids)}
+          open={cartOpen}
+          onOpenChange={setCartOpen}
           onClear={() => updateCart([])}
           defaultName={clientName}
           defaultEmail={clientEmail}
