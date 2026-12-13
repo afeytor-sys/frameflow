@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft, Images, Download, Heart, Share2 } from 'lucide-react'
 import { getPhotoUrl } from '@/lib/utils'
 import GalleryViewer from '@/components/client-portal/GalleryViewer'
+import { maskSalePhotos, SALE_PHOTO_COLUMNS, type SaleFields } from '@/lib/gallerySales'
 import { getTheme } from '@/lib/galleryThemes'
 import { getGalleryStoreBanner } from '@/lib/store'
 import StoreBanner from '@/components/client-portal/StoreBanner'
@@ -117,16 +118,17 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
   }
 
   // Paginate to bypass Supabase's 1000-row default limit
-  type PhotoRow = { id: string; storage_url: string; thumbnail_url: string | null; filename: string; is_favorite: boolean; display_order: number; section_id: string | null; is_private?: boolean }
+  type PhotoRow = { id: string; storage_url: string; thumbnail_url: string | null; filename: string; is_favorite: boolean; display_order: number; section_id: string | null; is_private?: boolean } & SaleFields
   const rawPhotos: PhotoRow[] = []
   const PAGE = 1000
   for (let from = 0; ; from += PAGE) {
-    const { data: page } = await supabase
+    const { data: page, error: pageErr } = await supabase
       .from('photos')
-      .select('id, storage_url, thumbnail_url, filename, is_favorite, display_order, section_id, is_private')
+      .select(`id, storage_url, thumbnail_url, filename, is_favorite, display_order, section_id, is_private, ${SALE_PHOTO_COLUMNS}`)
       .eq('gallery_id', gallery.id)
       .order('display_order', { ascending: true })
       .range(from, from + PAGE - 1)
+    if (pageErr) throw new Error(`[client gallery] photos query failed: ${pageErr.message}`)
     if (!page || page.length === 0) break
     rawPhotos.push(...(page as PhotoRow[]).map(p => ({ ...p, is_private: p.is_private ?? undefined })))
     if (page.length < PAGE) break
@@ -135,7 +137,8 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
   // portal_password, if set), so it can't distinguish the main client from a
   // guest someone forwarded the link to — treat it like the guest/no-password
   // view of the dedicated gallery link and hide photos marked private.
-  const photos: PhotoRow[] = rawPhotos.filter(p => !p.is_private)
+  // Photos for sale that are not paid yet: watermarked copy only
+  const photos = maskSalePhotos(rawPhotos.filter(p => !p.is_private))
 
   const { data: sections } = await supabase
     .from('gallery_sections')
@@ -164,6 +167,8 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
   const heroTitle = gallery.title || project.title
 
   const storeBanner = await getGalleryStoreBanner(supabase, gallery.id)
+  const { data: saleCfg } = await supabase
+    .from('galleries').select('sale_price_cents, sale_bundle_price_cents').eq('id', gallery.id).maybeSingle()
 
   return (
     <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: theme.fontFamily }}>
@@ -275,6 +280,7 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
             token={token}
             theme={theme}
             photoCount={sortedPhotos.length}
+            sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents } : null}
             tagsEnabled={Array.isArray((gallery as { tags_enabled?: string[] | null }).tags_enabled) ? ((gallery as { tags_enabled?: string[] | null }).tags_enabled?.length ?? 0) > 0 : true}
           />
         )}

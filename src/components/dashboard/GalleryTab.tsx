@@ -21,7 +21,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import PhotoUploader from './PhotoUploader'
-import { Images, Settings, Share2, Trash2, Heart, GripVertical, Lock, Plus, Palette, ChevronDown, Pencil, Check, X, GripHorizontal, Sparkles, Download, Loader2, Eye, MessageSquare, EyeOff, Star, LayoutGrid, List, Upload, ImageIcon } from 'lucide-react'
+import { Images, Settings, Share2, Trash2, Heart, GripVertical, Lock, Plus, Palette, ChevronDown, Pencil, Check, X, GripHorizontal, Sparkles, Download, Loader2, Eye, MessageSquare, EyeOff, Star, LayoutGrid, List, Upload, ImageIcon, Euro } from 'lucide-react'
 import { getPhotoUrl } from '@/lib/utils'
 import GalleryShareModal from './GalleryShareModal'
 import { cn } from '@/lib/utils'
@@ -29,6 +29,7 @@ import { GALLERY_THEMES, TYPOGRAPHY_PRESETS, SPACING_DENSITIES, GALLERY_STYLES, 
 import GalleryStylePreview from '@/components/dashboard/gallery/GalleryStylePreview'
 import GalleryStylePicker from '@/components/dashboard/gallery/GalleryStylePicker'
 import MarkedPhotosModal from '@/components/dashboard/gallery/MarkedPhotosModal'
+import GallerySalePanel from '@/components/dashboard/gallery/GallerySalePanel'
 import CoverFocusCard from '@/components/dashboard/gallery/CoverFocusCard'
 import { SET_PRESET_GROUPS } from '@/lib/gallerySetPresets'
 import toast from 'react-hot-toast'
@@ -51,6 +52,9 @@ interface Photo {
   is_private?: boolean
   section_id?: string | null
   media_type?: 'image' | 'video'
+  for_sale?: boolean
+  sale_unlocked?: boolean
+  watermarked_url?: string | null
 }
 
 interface Section {
@@ -84,6 +88,8 @@ interface Gallery {
   hero_style?: string | null
   spacing_density?: string | null
   typography_preset?: string | null
+  sale_price_cents?: number | null
+  sale_bundle_price_cents?: number | null
 }
 
 interface Props {
@@ -202,6 +208,15 @@ const SortablePhoto = memo(function SortablePhoto({
           {sectionLabel}
         </div>
       )}
+      {photo.for_sale && (
+        <div
+          className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold leading-none pointer-events-none"
+          style={{ background: photo.sale_unlocked ? '#059669' : 'rgba(17,17,16,0.8)', color: '#fff' }}
+          title={photo.sale_unlocked ? 'Gekauft' : 'Zum Kauf (mit Wasserzeichen)'}
+        >
+          {photo.sale_unlocked ? '€ ✓' : '€'}
+        </div>
+      )}
     </div>
   )
 }, (prev, next) =>
@@ -236,6 +251,10 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [favDownloadProgress, setFavDownloadProgress] = useState(0)
   // Client-marked private photos
   const [privateExpanded, setPrivateExpanded] = useState(false)
+  // Photos for sale (watermarked until paid)
+  const [watermarkOpen, setWatermarkOpen] = useState(false)
+  const [pendingSaleIds, setPendingSaleIds] = useState<string[] | null>(null)
+  const [saleBusy, setSaleBusy] = useState(false)
   // Full-screen view of client-marked photos (favorites or private)
   const [markedModal, setMarkedModal] = useState<{ kind: 'favorites' | 'private'; index: number | null } | null>(null)
   const [downloadingPrivate, setDownloadingPrivate] = useState(false)
@@ -599,6 +618,67 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
       toast.error('Fehler beim Erstellen')
     } finally {
       setCreating(false)
+    }
+  }
+
+  // Mark photos for sale (builds the watermarked previews on the server) or
+  // take them off sale. Runs in small batches so big selections show progress.
+  const markForSale = async (ids: string[], forSale: boolean, regenerate = false) => {
+    if (!gallery || ids.length === 0) return
+    const targets = ids.filter(id => photos.find(p => p.id === id)?.media_type !== 'video')
+    if (forSale && targets.length < ids.length) toast('Videos können nicht verkauft werden', { icon: 'ℹ️' })
+    if (targets.length === 0) return
+    setSaleBusy(true)
+    const BATCH = forSale ? 3 : 6
+    let done = 0
+    let failed = 0
+    const tid = toast.loading(forSale ? `Wasserzeichen wird erstellt… 0/${targets.length}` : 'Wird aktualisiert…')
+    try {
+      for (let i = 0; i < targets.length; i += BATCH) {
+        const batch = targets.slice(i, i + BATCH)
+        const res = await fetch(`/api/galleries/${gallery.id}/sale/photos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoIds: batch, forSale, regenerate }),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (res.status === 409 && json.error === 'no_watermark') {
+          toast.dismiss(tid)
+          setPendingSaleIds(targets.slice(i))
+          setWatermarkOpen(true)
+          toast('Lege zuerst dein Wasserzeichen fest', { icon: '🖋️' })
+          return
+        }
+        if (!res.ok) throw new Error(json.error || 'Fehler')
+        const updated = new Map<string, { for_sale: boolean; watermarked_url?: string | null }>(
+          (json.updated ?? []).map((u: { id: string; for_sale: boolean; watermarked_url?: string | null }) => [u.id, u]))
+        failed += (json.failed ?? []).length
+        setPhotos(prev => prev.map(p => {
+          const u = updated.get(p.id)
+          return u ? { ...p, for_sale: u.for_sale, watermarked_url: u.watermarked_url ?? p.watermarked_url } : p
+        }))
+        done += batch.length
+        if (forSale) toast.loading(`Wasserzeichen wird erstellt… ${done}/${targets.length}`, { id: tid })
+      }
+      toast.dismiss(tid)
+      if (failed > 0) toast.error(`${failed} ${failed === 1 ? 'Foto konnte' : 'Fotos konnten'} nicht verarbeitet werden`)
+      const ok = targets.length - failed
+      if (ok > 0) toast.success(forSale
+        ? `${ok} ${ok === 1 ? 'Foto' : 'Fotos'} zum Kauf freigegeben`
+        : `${ok} ${ok === 1 ? 'Foto ist' : 'Fotos sind'} wieder normal sichtbar`)
+      if (forSale && !gallery.sale_price_cents && !gallery.sale_bundle_price_cents) {
+        toast('Jetzt noch die Preise festlegen (Fotos zum Kauf)', { icon: '💶' })
+      }
+      fetch('/api/galleries/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientToken, customSlug: currentSlug }),
+      }).catch(() => {})
+    } catch (e) {
+      toast.dismiss(tid)
+      toast.error(e instanceof Error ? e.message : 'Fehler')
+    } finally {
+      setSaleBusy(false)
     }
   }
 
@@ -1969,6 +2049,22 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               </div>
             )}
             <div className="w-px h-4 flex-shrink-0" style={{ background: 'var(--border-color)' }} />
+            {(() => {
+              const sel = photos.filter(p => selected.has(p.id))
+              const allForSale = sel.length > 0 && sel.every(p => p.for_sale)
+              return (
+                <button
+                  onClick={() => { const ids = [...selected]; clearSelection(); void markForSale(ids, !allForSale) }}
+                  disabled={saleBusy}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-50"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)' }}
+                  title={allForSale ? 'Wasserzeichen entfernen, normal anzeigen' : 'Mit Wasserzeichen zeigen, Kunde kann kaufen'}
+                >
+                  <Euro className="w-3.5 h-3.5" />
+                  {allForSale ? 'Nicht zum Kauf' : 'Zum Kauf'}
+                </button>
+              )
+            })()}
             <button
               onClick={deleteSelected}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold text-white transition-opacity"
@@ -2036,6 +2132,25 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
                 <div className="h-px mx-2 my-1" style={{ background: 'var(--border-color)' }} />
               </>
             )}
+            {(() => {
+              const sel = photos.filter(p => selected.has(p.id))
+              const allForSale = sel.length > 0 && sel.every(p => p.for_sale)
+              return (
+                <>
+                  <button
+                    onClick={() => { setContextMenu(null); const ids = [...selected]; clearSelection(); void markForSale(ids, !allForSale) }}
+                    className="w-full text-left px-3 py-2 text-[13px] font-medium transition-colors flex items-center gap-2"
+                    style={{ color: 'var(--text-primary)' }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-hover)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <Euro className="w-3.5 h-3.5" />
+                    {allForSale ? 'Nicht mehr zum Kauf' : 'Zum Kauf (mit Wasserzeichen)'}
+                  </button>
+                  <div className="h-px mx-2 my-1" style={{ background: 'var(--border-color)' }} />
+                </>
+              )
+            })()}
             <button
               onClick={() => { setContextMenu(null); deleteSelected() }}
               className="w-full text-left px-3 py-2 text-[13px] font-medium transition-colors flex items-center gap-2"
@@ -2049,6 +2164,42 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
           </div>
         </>,
         document.body
+      )}
+
+      {/* ── Photos for sale: prices, watermark, orders ── */}
+      {gallery && (
+        <GallerySalePanel
+          galleryId={gallery.id}
+          photographerId={photographerId}
+          studioName={studioName || ''}
+          photos={photos}
+          salePriceCents={gallery.sale_price_cents ?? null}
+          saleBundlePriceCents={gallery.sale_bundle_price_cents ?? null}
+          galleryUrl={getGalleryUrl() || null}
+          watermarkOpen={watermarkOpen}
+          onWatermarkOpenChange={open => { setWatermarkOpen(open); if (!open) setPendingSaleIds(null) }}
+          onWatermarkSaved={hadOne => {
+            const pendingIds = pendingSaleIds
+            setPendingSaleIds(null)
+            if (pendingIds?.length) { void markForSale(pendingIds, true); return }
+            const existing = photos.filter(p => p.for_sale && !p.sale_unlocked).map(p => p.id)
+            if (hadOne && existing.length > 0 && confirm(`Das neue Wasserzeichen auf die ${existing.length} Fotos zum Kauf anwenden?`)) {
+              void markForSale(existing, true, true)
+            }
+          }}
+          onUnlocked={ids => {
+            const set = new Set(ids)
+            setPhotos(prev => prev.map(p => set.has(p.id) ? { ...p, sale_unlocked: true } : p))
+          }}
+          onPricesSaved={(price, bundle) => {
+            setGallery(g => g ? { ...g, sale_price_cents: price, sale_bundle_price_cents: bundle } : g)
+            fetch('/api/galleries/revalidate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ clientToken, customSlug: currentSlug }),
+            }).catch(() => {})
+          }}
+        />
       )}
 
       {/* ── Client Favorites List (compact) ── */}

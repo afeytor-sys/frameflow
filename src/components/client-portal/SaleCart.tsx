@@ -1,0 +1,200 @@
+'use client'
+
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ShoppingBag, X, Loader2, Check, Copy, Plus } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { epcPayload, formatEuro, salePrice } from '@/lib/gallerySales'
+
+export type SaleConfig = { pricePerPhotoCents: number | null; bundlePriceCents: number | null }
+
+/** Small pill on a locked photo: add to / remove from the cart. */
+export function SaleBadge({ inCart, priceCents, onToggle, large = false }: {
+  inCart: boolean; priceCents: number | null; onToggle: () => void; large?: boolean
+}) {
+  return (
+    <button
+      onClick={e => { e.stopPropagation(); onToggle() }}
+      className={
+        'flex items-center gap-1.5 rounded-full font-semibold shadow-lg transition-all ' +
+        (large ? 'px-4 py-2 text-[13px] ' : 'px-3 py-1.5 text-[12px] ') +
+        (inCart ? 'bg-emerald-500 text-white' : 'bg-white/95 text-black hover:bg-white')
+      }
+    >
+      {inCart
+        ? <><Check className="w-3.5 h-3.5" />Im Warenkorb</>
+        : <><Plus className="w-3.5 h-3.5" />Kaufen{priceCents ? ` · ${formatEuro(priceCents)}` : ''}</>}
+    </button>
+  )
+}
+
+type OrderResult = {
+  reference: string
+  totalCents: number
+  isBundle: boolean
+  photoCount: number
+  bank: { holder: string | null; bankName: string | null; iban: string | null; bic: string | null }
+}
+
+export default function SaleCart({
+  galleryId, sale, cartIds, lockedCount, onAddAll, onClear, defaultName, defaultEmail,
+}: {
+  galleryId: string
+  sale: SaleConfig
+  cartIds: string[]
+  lockedCount: number
+  onAddAll: () => void
+  onClear: () => void
+  defaultName?: string
+  defaultEmail?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(defaultName ?? '')
+  const [email, setEmail] = useState(defaultEmail ?? '')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<OrderResult | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+
+  const count = cartIds.length
+  const { totalCents, isBundle } = salePrice(count, lockedCount, sale.pricePerPhotoCents, sale.bundlePriceCents)
+  const bundle = sale.bundlePriceCents && sale.bundlePriceCents > 0 ? sale.bundlePriceCents : null
+  const singleTotal = (sale.pricePerPhotoCents ?? 0) * count
+
+  if (count === 0 && !open) return null
+
+  const submit = async () => {
+    setSubmitting(true); setError(null)
+    try {
+      const res = await fetch(`/api/galleries/${galleryId}/sale/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, photoIds: cartIds, all: isBundle, path: window.location.pathname }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Bestellung fehlgeschlagen')
+      setResult(json)
+      onClear()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Bestellung fehlgeschlagen')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const copy = (label: string, value: string) => {
+    void navigator.clipboard.writeText(value).then(() => { setCopied(label); setTimeout(() => setCopied(null), 1500) })
+  }
+
+  const close = () => { setOpen(false); setResult(null); setError(null) }
+
+  return (
+    <>
+      {count > 0 && !open && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md">
+          <button
+            onClick={() => setOpen(true)}
+            className="w-full flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-[#111110] text-white shadow-2xl"
+          >
+            <ShoppingBag className="w-5 h-5 flex-shrink-0" />
+            <span className="text-[14px] font-medium">{isBundle ? `Alle ${lockedCount} Fotos` : `${count} ${count === 1 ? 'Foto' : 'Fotos'}`}</span>
+            <span className="ml-auto text-[14px] font-semibold">{formatEuro(totalCents)}</span>
+            <span className="text-[13px] font-semibold px-3 py-1 rounded-lg bg-white text-black">Zur Kasse</span>
+          </button>
+        </div>
+      )}
+
+      {open && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={close}>
+          <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white text-[#111110] rounded-t-2xl sm:rounded-2xl p-6" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center mb-4">
+              <h3 className="text-[18px] font-semibold tracking-tight">{result ? 'Danke für deine Bestellung!' : 'Warenkorb'}</h3>
+              <button onClick={close} className="ml-auto p-1.5 rounded-lg hover:bg-black/5" aria-label="Schließen"><X className="w-5 h-5" /></button>
+            </div>
+
+            {result ? (
+              <div className="space-y-4 text-[14px] leading-relaxed">
+                <p>Bitte überweise <strong>{formatEuro(result.totalCents)}</strong> mit diesem Verwendungszweck. Sobald das Geld da ist, werden die Fotos ohne Wasserzeichen freigeschaltet und du bekommst eine E-Mail.</p>
+                <div className="rounded-xl bg-[#F6F4F0] p-4 space-y-2">
+                  {([
+                    ['Betrag', formatEuro(result.totalCents)],
+                    ['Empfänger', result.bank.holder],
+                    ['IBAN', result.bank.iban],
+                    ['BIC', result.bank.bic],
+                    ['Bank', result.bank.bankName],
+                    ['Verwendungszweck', result.reference],
+                  ] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <span className="text-black/50 w-32 flex-shrink-0 text-[13px]">{k}</span>
+                      <span className="font-semibold break-all">{v}</span>
+                      {(k === 'IBAN' || k === 'Verwendungszweck') && (
+                        <button onClick={() => copy(k, v!.replace(/\s/g, k === 'IBAN' ? '' : ' '))} className="ml-auto p-1 rounded hover:bg-black/5" aria-label={`${k} kopieren`}>
+                          {copied === k ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-black/50" />}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {result.bank.iban && (
+                  <div className="flex items-center gap-4 rounded-xl border border-black/10 p-4">
+                    <QRCodeSVG
+                      value={epcPayload({ name: result.bank.holder ?? '', iban: result.bank.iban, bic: result.bank.bic, amountCents: result.totalCents, reference: result.reference })}
+                      size={120}
+                      level="M"
+                      className="flex-shrink-0"
+                    />
+                    <p className="text-[13px] text-black/60">
+                      <strong className="text-black">Mit der Banking-App scannen</strong><br />
+                      Empfänger, IBAN, Betrag und Verwendungszweck sind dann schon ausgefüllt (GiroCode).
+                    </p>
+                  </div>
+                )}
+                <p className="text-black/50 text-[13px]">Die Zahlungsdaten haben wir dir auch per E-Mail geschickt.</p>
+                <button onClick={close} className="w-full py-3 rounded-xl bg-[#111110] text-white font-semibold">Fertig</button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-xl bg-[#F6F4F0] p-4 text-[14px] space-y-1.5">
+                  {isBundle ? (
+                    <div className="flex"><span>Alle {lockedCount} zusätzlichen Fotos</span><span className="ml-auto font-semibold">{formatEuro(totalCents)}</span></div>
+                  ) : (
+                    <div className="flex"><span>{count} × {formatEuro(sale.pricePerPhotoCents ?? 0)}</span><span className="ml-auto font-semibold">{formatEuro(totalCents)}</span></div>
+                  )}
+                  {isBundle && singleTotal > totalCents && count < lockedCount && (
+                    <p className="text-emerald-700 text-[13px]">Das Paket ist günstiger als einzeln – du bekommst alle {lockedCount} Fotos.</p>
+                  )}
+                </div>
+
+                {bundle && !isBundle && (
+                  <button onClick={onAddAll} className="w-full flex items-center gap-2 px-4 py-3 rounded-xl border border-black/10 hover:bg-black/[0.03] text-[14px]">
+                    <span>Alle {lockedCount} Fotos nehmen</span>
+                    <span className="ml-auto font-semibold">{formatEuro(bundle)}</span>
+                  </button>
+                )}
+
+                <div className="space-y-2">
+                  <input value={name} onChange={e => setName(e.target.value)} placeholder="Dein Name" className="w-full px-4 py-3 rounded-xl border border-black/15 text-[14px] outline-none focus:border-black/40" />
+                  <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="Deine E-Mail" className="w-full px-4 py-3 rounded-xl border border-black/15 text-[14px] outline-none focus:border-black/40" />
+                </div>
+                <p className="text-[12px] text-black/50">Bezahlung per Überweisung. Nach der Bestellung siehst du die Bankdaten und bekommst sie per E-Mail.</p>
+                {error && <p className="text-[13px] text-red-600">{error}</p>}
+                <div className="flex gap-2">
+                  <button onClick={onClear} className="px-4 py-3 rounded-xl text-[14px] text-black/60 hover:bg-black/5">Leeren</button>
+                  <button
+                    onClick={submit}
+                    disabled={submitting || !name.trim() || !email.includes('@') || count === 0}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#111110] text-white font-semibold disabled:opacity-40"
+                  >
+                    {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    Zahlungspflichtig bestellen · {formatEuro(totalCents)}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}

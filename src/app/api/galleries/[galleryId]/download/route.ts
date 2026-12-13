@@ -49,6 +49,8 @@ export async function GET(
       .from('photos')
       .select('storage_url, filename')
       .eq('gallery_id', galleryId)
+      // Photos for sale stay out until they are paid
+      .or('for_sale.eq.false,sale_unlocked.eq.true')
       .order('display_order', { ascending: true })
       .range(from, from + 999)
     if (!page || page.length === 0) break

@@ -9,6 +9,7 @@ import GalleryPasswordGate, { type GateCover } from './GalleryPasswordGate'
 import { getGalleryStoreBanner } from '@/lib/store'
 import StoreBanner from '@/components/client-portal/StoreBanner'
 import { getPhotoUrl } from '@/lib/utils'
+import { maskSalePhotos, visibleUrl, SALE_PHOTO_COLUMNS, type SaleFields } from '@/lib/gallerySales'
 import { galleryAccessCookieName, verifyGalleryAccess, type GalleryAccessLevel } from '@/lib/galleryAccess'
 import { cookies } from 'next/headers'
 import type { Metadata } from 'next'
@@ -108,10 +109,10 @@ async function buildGalleryMetadata(params: Promise<{ token: string }>): Promise
     if (gallery.cover_photo_id) {
       const { data: coverPhoto } = await supabase
         .from('photos')
-        .select('storage_url')
+        .select('storage_url, for_sale, sale_unlocked, watermarked_url')
         .eq('id', gallery.cover_photo_id)
         .single()
-      ogImageUrl = coverPhoto?.storage_url ?? null
+      ogImageUrl = visibleUrl(coverPhoto)
     }
     if (!ogImageUrl) {
       const { data: firstPhoto } = await supabase
@@ -119,6 +120,7 @@ async function buildGalleryMetadata(params: Promise<{ token: string }>): Promise
         .select('storage_url')
         .eq('gallery_id', gallery.id)
         .or('is_private.is.null,is_private.eq.false')
+        .or('for_sale.eq.false,sale_unlocked.eq.true')
         .order('display_order', { ascending: true })
         .limit(1)
         .single()
@@ -170,14 +172,16 @@ async function getGateCoverUrl(
 ): Promise<string | null> {
   if (coverPhotoId) {
     const { data } = await supabase
-      .from('photos').select('storage_url').eq('id', coverPhotoId).eq('gallery_id', galleryId).maybeSingle()
-    if (data?.storage_url) return data.storage_url
+      .from('photos').select('storage_url, for_sale, sale_unlocked, watermarked_url').eq('id', coverPhotoId).eq('gallery_id', galleryId).maybeSingle()
+    const url = visibleUrl(data)
+    if (url) return url
   }
   const { data: first } = await supabase
     .from('photos')
     .select('storage_url')
     .eq('gallery_id', galleryId)
     .or('is_private.is.null,is_private.eq.false')
+    .or('for_sale.eq.false,sale_unlocked.eq.true')
     .order('display_order', { ascending: true })
     .limit(1)
     .maybeSingle()
@@ -410,38 +414,26 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   }
 
   // Paginate to bypass Supabase's 1000-row default limit
-  type RawPhoto = { id: string; storage_url: string; thumbnail_url: string | null; filename: string; is_favorite: boolean; display_order: number; is_private?: boolean; section_id?: string | null }
-  let rawPhotos: RawPhoto[] = []
+  type RawPhoto = { id: string; storage_url: string; thumbnail_url: string | null; filename: string; is_favorite: boolean; display_order: number; is_private?: boolean; section_id?: string | null } & SaleFields
+  const rawPhotos: RawPhoto[] = []
   const PG = 1000
   let fetchError = false
+  let fetchErrorObj: { code?: string; message: string } | null = null
   for (let from = 0; ; from += PG) {
     const { data: page, error: pageErr } = await supabase
       .from('photos')
-      .select('id, storage_url, thumbnail_url, filename, is_favorite, display_order, is_private, section_id')
+      .select(`id, storage_url, thumbnail_url, filename, is_favorite, display_order, is_private, section_id, ${SALE_PHOTO_COLUMNS}`)
       .eq('gallery_id', gallery.id)
       .order('display_order', { ascending: true })
       .range(from, from + PG - 1)
-    if (pageErr) { fetchError = true; break }
+    if (pageErr) { fetchError = true; fetchErrorObj = pageErr; break }
     if (!page || page.length === 0) break
     rawPhotos.push(...page.map(p => ({ ...p, is_private: p.is_private === null ? undefined : p.is_private })))
     if (page.length < PG) break
   }
-  if (fetchError) {
-    // Fallback: select without is_private column
-    rawPhotos = []
-    for (let from = 0; ; from += PG) {
-      const { data: page, error: fallbackErr } = await supabase
-        .from('photos')
-        .select('id, storage_url, thumbnail_url, filename, is_favorite, display_order, section_id')
-        .eq('gallery_id', gallery.id)
-        .order('display_order', { ascending: true })
-        .range(from, from + PG - 1)
-      failOnQueryError(fallbackErr)
-      if (!page || page.length === 0) break
-      rawPhotos.push(...page.map(p => ({ ...p, is_private: false })))
-      if (page.length < PG) break
-    }
-  }
+  // No fallback query: one without the sale columns would hand out the
+  // originals of photos that are still for sale.
+  if (fetchError) failOnQueryError(fetchErrorObj)
 
   const { data: gallerySections } = await supabase
     .from('gallery_sections')
@@ -449,7 +441,9 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
     .eq('gallery_id', gallery.id)
     .order('display_order', { ascending: true })
 
-  const allPhotos = rawPhotos.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+  // Photos for sale that are not paid yet only reach the visitor as their
+  // watermarked copy (see maskSalePhotos)
+  const allPhotos = maskSalePhotos(rawPhotos).sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
 
   const focalXMobile = galleryExtra.cover_focal_x_mobile ?? focalX
   const focalYMobile = galleryExtra.cover_focal_y_mobile ?? focalY
@@ -473,6 +467,8 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
   // with a password call renderGallery well before the end of this function,
   // and renderGallery's body reads storeBanner from this closure.
   const storeBanner = await getGalleryStoreBanner(supabase, gallery.id)
+  const { data: saleCfg } = await supabase
+    .from('galleries').select('sale_price_cents, sale_bundle_price_cents').eq('id', gallery.id).maybeSingle()
 
   function renderGallery(sortedPhotos: typeof allPhotos, fullAccess = false) {
     // Search cover in ALL photos (not just sortedPhotos) so private cover photos
@@ -748,6 +744,7 @@ async function renderPublicGalleryPage(params: Promise<{ token: string }>) {
               photoCount={sortedPhotos.length}
               isPublic={true}
               canMarkPrivate={fullAccess}
+              sale={saleCfg ? { pricePerPhotoCents: saleCfg.sale_price_cents, bundlePriceCents: saleCfg.sale_bundle_price_cents } : null}
               tagsEnabled={tagsEnabled}
               spacingDensity={spacingDensity}
             />

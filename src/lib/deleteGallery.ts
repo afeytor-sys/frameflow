@@ -19,13 +19,16 @@ async function fetchAllStorageUrls(supabase: SupabaseClient, galleryId: string):
   while (true) {
     const { data, error } = await supabase
       .from('photos')
-      .select('storage_url')
+      .select('storage_url, watermarked_url')
       .eq('gallery_id', galleryId)
       .range(from, from + PAGE - 1)
 
     if (error) throw error
     if (!data || data.length === 0) break
-    urls.push(...data.map((p: { storage_url: string | null }) => p.storage_url).filter((u: string | null): u is string => !!u))
+    for (const p of data as { storage_url: string | null; watermarked_url?: string | null }[]) {
+      if (p.storage_url) urls.push(p.storage_url)
+      if (p.watermarked_url) urls.push(p.watermarked_url)
+    }
     if (data.length < PAGE) break
     from += PAGE
   }

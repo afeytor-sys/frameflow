@@ -12,7 +12,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { DeleteObjectCommand } from '@aws-sdk/client-s3'
-import { r2, R2_BUCKET, R2_PUBLIC_URL } from '@/lib/r2'
+import { r2, R2_BUCKET, R2_PUBLIC_URL, extractR2Key } from '@/lib/r2'
 import { createClient } from '@/lib/supabase/server'
 
 export async function DELETE(
@@ -47,7 +47,7 @@ export async function DELETE(
   // misreports as "Photo not found" — silently 404ing every single delete.
   const { data: photo, error: fetchError } = await supabase
     .from('photos')
-    .select('id, storage_url, gallery:galleries!photos_gallery_id_fkey(photographer_id)')
+    .select('id, storage_url, watermarked_url, gallery:galleries!photos_gallery_id_fkey(photographer_id)')
     .eq('id', photoId)
     .single()
 
@@ -89,6 +89,13 @@ export async function DELETE(
       // Log but don't fail — we still want to remove the DB record
       console.warn('[Photo Delete] Storage deletion failed:', storageErr)
     }
+  }
+
+  // Watermarked preview copy (photos sold in the gallery)
+  const previewKey = photo.watermarked_url ? extractR2Key(photo.watermarked_url) : null
+  if (previewKey) {
+    await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: previewKey })).catch(err =>
+      console.warn('[Photo Delete] Preview deletion failed:', err))
   }
 
   // ── Delete from database ─────────────────────────────────────────────────

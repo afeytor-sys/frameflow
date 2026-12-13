@@ -76,6 +76,8 @@ export async function POST(
           .from('photos')
           .select('id, storage_url, filename, file_size')
           .eq('gallery_id', galleryId)
+          // Photos for sale stay out until they are paid
+          .or('for_sale.eq.false,sale_unlocked.eq.true')
         if (isGuest) query = query.eq('is_private', false)
         const { data: page, error } = await query
           .order('display_order', { ascending: true })

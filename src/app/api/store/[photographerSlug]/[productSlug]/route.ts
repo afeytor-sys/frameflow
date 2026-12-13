@@ -44,6 +44,7 @@ export async function GET(
       .select('id, thumbnail_url, storage_url, filename')
       .eq('gallery_id', product.gallery_id)
       .eq('is_private', false)
+      .or('for_sale.eq.false,sale_unlocked.eq.true')
       .order('display_order', { ascending: true })
       .limit(1000)
     photos = data ?? []

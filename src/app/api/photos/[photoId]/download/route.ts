@@ -14,6 +14,8 @@ export async function GET(
     .from('photos')
     .select('storage_url, filename')
     .eq('id', photoId)
+    // Photos for sale are not downloadable until they are paid
+    .or('for_sale.eq.false,sale_unlocked.eq.true')
     .single()
 
   if (!photo?.storage_url) {

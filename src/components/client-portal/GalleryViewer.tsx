@@ -13,6 +13,8 @@ import toast from 'react-hot-toast'
 import PhotoComments from './PhotoComments'
 import type { GalleryTheme, SpacingDensity } from '@/lib/galleryThemes'
 import { getSpacingGap } from '@/lib/galleryThemes'
+import SaleCart, { SaleBadge, type SaleConfig } from './SaleCart'
+import { formatEuro } from '@/lib/gallerySales'
 
 type PhotoTag = 'green' | 'yellow' | 'red' | null
 type GalleryLayout = 'masonry' | 'grid' | 'columns'
@@ -34,6 +36,8 @@ interface Photo {
   tag?: PhotoTag
   section_id?: string | null
   media_type?: 'image' | 'video'
+  /** For sale and not paid yet: storage_url is the watermarked copy */
+  locked?: boolean
 }
 
 interface Props {
@@ -58,6 +62,8 @@ interface Props {
   tagsEnabled?: boolean
   /** Grid gap density */
   spacingDensity?: SpacingDensity
+  /** Prices for photos the photographer sells in this gallery */
+  sale?: SaleConfig | null
 }
 
 // ── Notify photographer helper ───────────────────────────────────────────────
@@ -149,6 +155,9 @@ interface PhotoCardProps {
   onDownload: (photo: Photo) => void
   onTogglePrivate: (photoId: string) => void
   onToggleTagMenu: (id: string | null) => void
+  inCart: boolean
+  salePriceCents: number | null
+  onToggleCart: (photoId: string) => void
 }
 
 const PhotoCard = memo(function PhotoCard({
@@ -156,6 +165,7 @@ const PhotoCard = memo(function PhotoCard({
   thumbWidth, thumbQuality, showTagMenu,
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
+  inCart, salePriceCents, onToggleCart,
 }: PhotoCardProps) {
   return (
     <div
@@ -229,7 +239,7 @@ const PhotoCard = memo(function PhotoCard({
             )}
           </div>
         )}
-        {downloadEnabled && (
+        {downloadEnabled && !photo.locked && (
           <button onClick={() => onDownload(photo)} className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white/80 hover:bg-white/20 hover:text-white transition-all shadow-lg">
             <Download style={{ width: 20, height: 20 }} />
           </button>
@@ -244,6 +254,11 @@ const PhotoCard = memo(function PhotoCard({
           </button>
         )}
       </div>
+      {photo.locked && (
+        <div className="absolute bottom-2 left-2 z-10">
+          <SaleBadge inCart={inCart} priceCents={salePriceCents} onToggle={() => onToggleCart(photo.id)} />
+        </div>
+      )}
       <div className="absolute top-2 left-2 flex items-center gap-1">
         {photo.is_favorite && <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 drop-shadow-lg" />}
         {tagsEnabled && photo.tag && <span className="w-3 h-3 rounded-full border border-black/20 drop-shadow-lg" style={{ background: TAG_CONFIG[photo.tag].bg }} />}
@@ -260,6 +275,9 @@ const PhotoCard = memo(function PhotoCard({
   prev.photo.is_favorite === next.photo.is_favorite &&
   prev.photo.tag === next.photo.tag &&
   prev.photo.is_private === next.photo.is_private &&
+  prev.photo.locked === next.photo.locked &&
+  prev.inCart === next.inCart &&
+  prev.salePriceCents === next.salePriceCents &&
   prev.index === next.index &&
   prev.thumbWidth === next.thumbWidth &&
   prev.thumbQuality === next.thumbQuality &&
@@ -317,6 +335,9 @@ interface MasonryCardProps {
   onDownload: (photo: Photo) => void
   onTogglePrivate: (photoId: string) => void
   onToggleTagMenu: (id: string | null) => void
+  inCart: boolean
+  salePriceCents: number | null
+  onToggleCart: (photoId: string) => void
 }
 
 const MasonryCard = memo(function MasonryCard({
@@ -324,6 +345,7 @@ const MasonryCard = memo(function MasonryCard({
   thumbWidth, thumbQuality, showTagMenu,
   tagsEnabled, downloadEnabled, canMarkPrivate,
   onLightbox, onToggleFavorite, onSetTag, onDownload, onTogglePrivate, onToggleTagMenu,
+  inCart, salePriceCents, onToggleCart,
 }: MasonryCardProps) {
   const [ratio, setRatio] = useState<number | null>(() => photoRatios.get(photo.id) ?? null)
   const [loaded, setLoaded] = useState(false)
@@ -412,7 +434,7 @@ const MasonryCard = memo(function MasonryCard({
             )}
           </div>
         )}
-        {downloadEnabled && (
+        {downloadEnabled && !photo.locked && (
           <button onClick={() => onDownload(photo)} className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white/80 hover:bg-white/20 hover:text-white transition-all shadow-lg">
             <Download style={{ width: 20, height: 20 }} />
           </button>
@@ -427,6 +449,11 @@ const MasonryCard = memo(function MasonryCard({
           </button>
         )}
       </div>
+      {photo.locked && (
+        <div className="absolute bottom-2 left-2 z-10">
+          <SaleBadge inCart={inCart} priceCents={salePriceCents} onToggle={() => onToggleCart(photo.id)} />
+        </div>
+      )}
       <div className="absolute top-2 left-2 flex items-center gap-1">
         {photo.is_favorite && <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 drop-shadow-lg" />}
         {tagsEnabled && photo.tag && <span className="w-3 h-3 rounded-full border border-black/20 drop-shadow-lg" style={{ background: TAG_CONFIG[photo.tag].bg }} />}
@@ -443,6 +470,9 @@ const MasonryCard = memo(function MasonryCard({
   prev.photo.is_favorite === next.photo.is_favorite &&
   prev.photo.tag === next.photo.tag &&
   prev.photo.is_private === next.photo.is_private &&
+  prev.photo.locked === next.photo.locked &&
+  prev.inCart === next.inCart &&
+  prev.salePriceCents === next.salePriceCents &&
   prev.index === next.index &&
   prev.thumbWidth === next.thumbWidth &&
   prev.thumbQuality === next.thumbQuality &&
@@ -469,9 +499,52 @@ export default function GalleryViewer({
   canMarkPrivate = false,
   tagsEnabled = true,
   spacingDensity,
+  sale = null,
 }: Props) {
   const gap = getSpacingGap(spacingDensity)
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos)
+
+  // ── Photos for sale: cart (kept per gallery in localStorage) ─────
+  const lockedIds = useMemo(() => photos.filter(p => p.locked).map(p => p.id), [photos])
+  const saleActive = !!sale && lockedIds.length > 0 && ((sale.pricePerPhotoCents ?? 0) > 0 || (sale.bundlePriceCents ?? 0) > 0)
+  const salePriceCents = sale?.pricePerPhotoCents ?? null
+  const cartKey = `fotonizer_cart_${galleryId}`
+  const [cart, setCart] = useState<string[]>([])
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cartKey) || '[]')
+      if (Array.isArray(saved)) setCart(saved.filter((id: unknown) => typeof id === 'string' && lockedIds.includes(id)))
+    } catch { /* ignore */ }
+  }, [cartKey, lockedIds])
+  const cartSet = useMemo(() => new Set(cart), [cart])
+  const updateCart = useCallback((next: string[]) => {
+    setCart(next)
+    try { localStorage.setItem(cartKey, JSON.stringify(next)) } catch { /* ignore */ }
+  }, [cartKey])
+  const cartRef = useRef<string[]>(cart)
+  cartRef.current = cart
+  // Watermarked previews (photos not paid yet) can't be saved with a right
+  // click, by dragging them out or with a long press on phones. Their files
+  // live under …/preview/ in storage, which also covers resized CDN URLs.
+  const hasLocked = lockedIds.length > 0
+  useEffect(() => {
+    if (!hasLocked) return
+    const block = (e: Event) => {
+      const t = e.target as HTMLElement | null
+      if (t instanceof HTMLImageElement && t.src.includes('/preview/')) e.preventDefault()
+    }
+    document.addEventListener('contextmenu', block)
+    document.addEventListener('dragstart', block)
+    return () => {
+      document.removeEventListener('contextmenu', block)
+      document.removeEventListener('dragstart', block)
+    }
+  }, [hasLocked])
+
+  const handleToggleCart = useCallback((id: string) => {
+    const cur = cartRef.current
+    updateCart(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
+  }, [updateCart])
   // Always-current ref so useCallbacks don't need [photos] as a dep
   const photosRef = useRef<Photo[]>(photos)
   photosRef.current = photos
@@ -1618,6 +1691,9 @@ export default function GalleryViewer({
               onToggleFavorite={handleToggleFav}
               onSetTag={handleSetTag}
               onDownload={handleDownload}
+              inCart={cartSet.has(photo.id)}
+              salePriceCents={salePriceCents}
+              onToggleCart={handleToggleCart}
               onTogglePrivate={handleTogglePriv}
               onToggleTagMenu={handleTagMenu}
             />
@@ -1649,6 +1725,9 @@ export default function GalleryViewer({
                     onToggleFavorite={handleToggleFav}
                     onSetTag={handleSetTag}
                     onDownload={handleDownload}
+                    inCart={cartSet.has(photo.id)}
+                    salePriceCents={salePriceCents}
+                    onToggleCart={handleToggleCart}
                     onTogglePrivate={handleTogglePriv}
                     onToggleTagMenu={handleTagMenu}
                   />
@@ -1704,7 +1783,10 @@ export default function GalleryViewer({
           >
             <span className="text-white/70 text-[13px] tracking-[0.08em] tabular-nums">{lightboxIndex + 1} <span className="text-white/35">/ {filteredPhotos.length}</span></span>
             <div className="flex items-center gap-2">
-              {downloadEnabled && (
+              {currentPhoto.locked && saleActive && (
+                <SaleBadge large inCart={cartSet.has(currentPhoto.id)} priceCents={salePriceCents} onToggle={() => handleToggleCart(currentPhoto.id)} />
+              )}
+              {downloadEnabled && !currentPhoto.locked && (
                 <button onClick={() => downloadPhoto(currentPhoto)} className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm transition-all">
                   <Download className="w-4 h-4" /> Download
                 </button>
@@ -1870,7 +1952,21 @@ export default function GalleryViewer({
         </div>
       )}
 
+      {saleActive && sale && (
+        <SaleCart
+          galleryId={galleryId}
+          sale={sale}
+          cartIds={cart}
+          lockedCount={lockedIds.length}
+          onAddAll={() => updateCart(lockedIds)}
+          onClear={() => updateCart([])}
+          defaultName={clientName}
+          defaultEmail={clientEmail}
+        />
+      )}
+
       <style>{`
+        img[src*="/preview/"] { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
         @keyframes slideProgress {
           from { width: 0%; }
           to   { width: 100%; }

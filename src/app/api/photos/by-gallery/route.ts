@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { createClient } from '@/lib/supabase/server'
 
 const PAGE = 1000
 
@@ -9,7 +10,7 @@ async function fetchAllPhotos(supabase: ReturnType<typeof createServiceClient>, 
   while (true) {
     const { data, error } = await supabase
       .from('photos')
-      .select('id, storage_url, thumbnail_url, filename, file_size, display_order, is_favorite, is_private, section_id')
+      .select('id, storage_url, thumbnail_url, filename, file_size, display_order, is_favorite, is_private, section_id, for_sale, sale_unlocked, watermarked_url')
       .eq('gallery_id', galleryId)
       .order('display_order', { ascending: true })
       .range(from, from + PAGE - 1)
@@ -27,7 +28,15 @@ export async function GET(req: NextRequest) {
   const galleryId = req.nextUrl.searchParams.get('galleryId')
   if (!galleryId) return NextResponse.json({ error: 'galleryId required' }, { status: 400 })
 
+  // Dashboard only: the photographer who owns the gallery. The response holds
+  // the original URLs of every photo, private and for-sale ones included.
+  const auth = await createClient()
+  const { data: { user } } = await auth.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const supabase = createServiceClient()
+  const { data: owner } = await supabase.from('galleries').select('photographer_id').eq('id', galleryId).maybeSingle()
+  if (!owner || owner.photographer_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const photos = await fetchAllPhotos(supabase, galleryId)

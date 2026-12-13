@@ -4,6 +4,7 @@
  */
 
 import { Resend } from 'resend'
+import { visibleUrl } from '@/lib/gallerySales'
 import { createServiceClient } from '@/lib/supabase/service'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
@@ -73,11 +74,12 @@ export async function sendDownloadReadyEmail(
   if (gallery?.cover_photo_id) {
     const { data: coverPhoto } = await service
       .from('photos')
-      .select('storage_url')
+      .select('storage_url, for_sale, sale_unlocked, watermarked_url')
       .eq('id', gallery.cover_photo_id)
       .single()
-    if (coverPhoto?.storage_url) {
-      coverImageUrl = buildCoverUrl(coverPhoto.storage_url as string)
+    const coverUrl = visibleUrl(coverPhoto)
+    if (coverUrl) {
+      coverImageUrl = buildCoverUrl(coverUrl)
     }
   }
 
