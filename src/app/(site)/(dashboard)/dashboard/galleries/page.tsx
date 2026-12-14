@@ -86,6 +86,7 @@ const T = {
     setsDesc: 'Divide your gallery into sections (e.g. Getting Ready, Ceremony)',
     customSetPlaceholder: 'Custom set name...',
     downloadEnabled: 'Allow download',
+    zipDownloadEnabled: '"Download all" button',
     commentsEnabled: 'Allow comments',
     tagsEnabled: 'Tag selection',
     layout: 'Style',
@@ -129,6 +130,7 @@ const T = {
     setsDesc: 'Teile deine Galerie in Abschnitte auf (z.B. Getting Ready, Trauung)',
     customSetPlaceholder: 'Eigener Set-Name...',
     downloadEnabled: 'Download erlauben',
+    zipDownloadEnabled: '"Alle herunterladen"',
     commentsEnabled: 'Kommentare erlauben',
     tagsEnabled: 'Tag Auswahl',
     layout: 'Stil',
@@ -171,6 +173,7 @@ export default function GalleriesPage() {
     theme: DEFAULT_GALLERY_STYLE.key,
     project_id: '',
     download_enabled: true,
+    zip_download_enabled: true,
     comments_enabled: true,
     tags_enabled: true,
   })
@@ -259,7 +262,7 @@ export default function GalleriesPage() {
   }, [])
 
   const openModal = () => {
-    setForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, project_id: '', download_enabled: true, comments_enabled: true, tags_enabled: true })
+    setForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, project_id: '', download_enabled: true, zip_download_enabled: true, comments_enabled: true, tags_enabled: true })
     setSets([])
     setNewSetName('')
     setShowModal(true)
@@ -328,6 +331,7 @@ export default function GalleriesPage() {
           status: 'active',
           watermark: false,
           download_enabled: form.download_enabled,
+          zip_download_enabled: form.download_enabled && form.zip_download_enabled,
           comments_enabled: form.comments_enabled,
           view_count: 0,
           download_count: 0,
@@ -749,6 +753,7 @@ export default function GalleriesPage() {
               <div className="flex items-center gap-5 flex-wrap">
                 {[
                   { label: t.downloadEnabled, key: 'download_enabled' as const, color: 'var(--accent)' },
+                  ...(form.download_enabled ? [{ label: t.zipDownloadEnabled, key: 'zip_download_enabled' as const, color: 'var(--accent)' }] : []),
                   { label: t.commentsEnabled, key: 'comments_enabled' as const, color: 'var(--accent)' },
                   { label: t.tagsEnabled, key: 'tags_enabled' as const, color: '#22C55E' },
                 ].map(({ label, key, color }) => (

@@ -293,6 +293,22 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
   const [settingsDesc, setSettingsDesc] = useState(gallery?.description || '')
   const [settingsDownload, setSettingsDownload] = useState(gallery?.download_enabled ?? true)
   const [settingsComments, setSettingsComments] = useState(gallery?.comments_enabled ?? true)
+  // "Alle herunterladen" (ZIP) on/off. Read from the DB here so it is right
+  // whichever parent passed the gallery in.
+  const [settingsZip, setSettingsZip] = useState(true)
+  const [savedZip, setSavedZip] = useState(true)
+  useEffect(() => {
+    if (!gallery?.id) return
+    let cancelled = false
+    supabase.from('galleries').select('zip_download_enabled').eq('id', gallery.id).maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data) return
+        const on = (data as { zip_download_enabled?: boolean | null }).zip_download_enabled !== false
+        setSettingsZip(on); setSavedZip(on)
+      })
+    return () => { cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gallery?.id])
   const [settingsPassword, setSettingsPassword] = useState(gallery?.password || '')
   const [showClientPassword, setShowClientPassword] = useState(false)
   const [settingsGuestPassword, setSettingsGuestPassword] = useState(gallery?.guest_password || '')
@@ -779,6 +795,11 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
     for (const [col, val] of Object.entries(newCols)) {
       const { error: colError } = await supabase.from('galleries').update({ [col]: val }).eq('id', gallery.id)
       if (colError) console.warn(`[saveSettings] column ${col} not saved:`, colError.message)
+    }
+    if (settingsZip !== savedZip) {
+      const { error: zipError } = await supabase.from('galleries').update({ zip_download_enabled: settingsZip }).eq('id', gallery.id)
+      if (zipError) toast.error(`"Alle herunterladen" nicht gespeichert: ${zipError.message}`)
+      else setSavedZip(settingsZip)
     }
 
     setGallery((prev) => prev ? { ...prev, ...updates as Partial<Gallery> } : prev)
@@ -1346,6 +1367,7 @@ export default function GalleryTab({ projectId, photographerId, clientUrl, publi
               <div className="flex items-center gap-4 flex-wrap">
                 {[
                   { label: 'Download erlauben', value: settingsDownload, onChange: () => setSettingsDownload(!settingsDownload), color: 'var(--accent)' },
+                  ...(settingsDownload ? [{ label: '"Alle herunterladen"', value: settingsZip, onChange: () => setSettingsZip(!settingsZip), color: 'var(--accent)' }] : []),
                   { label: 'Galerie aktiv', value: gallery.status === 'active', onChange: toggleGalleryStatus, color: '#3DBA6F' },
                   { label: 'Kommentare erlauben', value: settingsComments, onChange: () => setSettingsComments(!settingsComments), color: 'var(--accent)' },
                 ].map(({ label, value, onChange, color }) => (

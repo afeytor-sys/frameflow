@@ -124,6 +124,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
     password: '',
     theme: DEFAULT_GALLERY_STYLE.key,
     download_enabled: true,
+    zip_download_enabled: true,
     comments_enabled: true,
     tags_enabled: true,
   })
@@ -165,7 +166,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
   const planLimits = usePlanLimits()
 
   const openCreateModal = () => {
-    setCreateForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, download_enabled: true, comments_enabled: true, tags_enabled: true })
+    setCreateForm({ title: '', password: '', theme: DEFAULT_GALLERY_STYLE.key, download_enabled: true, zip_download_enabled: true, comments_enabled: true, tags_enabled: true })
     setSets([])
     setNewSetName('')
     setShowCreateModal(true)
@@ -285,6 +286,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
           status: 'active',
           watermark: false,
           download_enabled: createForm.download_enabled,
+          zip_download_enabled: createForm.download_enabled && createForm.zip_download_enabled,
           comments_enabled: createForm.comments_enabled,
           view_count: 0,
           download_count: 0,
@@ -751,6 +753,7 @@ export default function ProjectTabs({ project, contracts, galleries: initialGall
               <div className="flex items-center gap-5 flex-wrap">
                 {[
                   { label: t.gallery.allowDownload, key: 'download_enabled' as const, color: 'var(--accent)' },
+                  ...(createForm.download_enabled ? [{ label: t.gallery.allowZipDownload, key: 'zip_download_enabled' as const, color: 'var(--accent)' }] : []),
                   { label: t.gallery.allowComments, key: 'comments_enabled' as const, color: 'var(--accent)' },
                   { label: t.gallery.tagSelection, key: 'tags_enabled' as const, color: '#22C55E' },
                 ].map(({ label, key, color }) => (

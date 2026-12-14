@@ -171,6 +171,9 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
   const { data: saleCfg } = await supabase
     .from('galleries').select('sale_price_cents, sale_bundle_price_cents, sale_free_count').eq('id', gallery.id).maybeSingle()
   const saleFreeRemaining = await freePhotosRemaining(supabase, gallery.id, saleCfg?.sale_free_count)
+  // Own query: a missing column (migration 118 not run yet) just means the ZIP stays on.
+  const { data: zipCfg } = await supabase.from('galleries').select('zip_download_enabled').eq('id', gallery.id).maybeSingle()
+  const zipDownloadEnabled = zipCfg?.zip_download_enabled !== false
 
   return (
     <div style={{ minHeight: '100vh', background: theme.bg, fontFamily: theme.fontFamily }}>
@@ -277,6 +280,7 @@ async function renderClientGalleryPage(params: Promise<{ token: string }>) {
             initialPhotos={sortedPhotos}
             initialSections={gallerySections}
             downloadEnabled={gallery.download_enabled}
+            zipDownloadEnabled={zipDownloadEnabled}
             commentsEnabled={true}
             showWatermark={false}
             token={token}

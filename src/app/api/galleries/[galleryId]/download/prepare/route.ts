@@ -34,6 +34,10 @@ export async function POST(
 
   if (!gallery) return Response.json({ error: 'Gallery not found' }, { status: 404 })
   if (!gallery.download_enabled) return Response.json({ error: 'Download not enabled' }, { status: 403 })
+  // The photographer can switch off the "Alle Fotos herunterladen" ZIP alone.
+  // Read on its own so a missing column (migration 118 not run) means "on".
+  const { data: zipCfg } = await service.from('galleries').select('zip_download_enabled').eq('id', galleryId).maybeSingle()
+  if (zipCfg?.zip_download_enabled === false) return Response.json({ error: 'ZIP download not enabled' }, { status: 403 })
 
   // download_count is now incremented atomically by DB trigger (084_gallery_download_count_trigger)
   // when gallery_download_jobs.status becomes 'ready' — no manual increment needed here.

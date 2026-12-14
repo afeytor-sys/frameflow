@@ -36,6 +36,13 @@ export async function GET(
       headers: { 'Content-Type': 'application/json' },
     })
   }
+  const { data: zipCfg } = await supabase.from('galleries').select('zip_download_enabled').eq('id', galleryId).maybeSingle()
+  if (zipCfg?.zip_download_enabled === false) {
+    return new Response(JSON.stringify({ error: 'Download not available' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
 
   // Increment download counter (fire-and-forget)
   void supabase

@@ -49,6 +49,8 @@ interface Props {
   initialPhotos: Photo[]
   initialSections?: Section[]
   downloadEnabled: boolean
+  /** false hides "Alle Fotos herunterladen"; single downloads stay on. */
+  zipDownloadEnabled?: boolean
   commentsEnabled: boolean
   showWatermark: boolean
   token: string
@@ -495,6 +497,7 @@ export default function GalleryViewer({
   initialPhotos,
   initialSections = [],
   downloadEnabled,
+  zipDownloadEnabled = true,
   commentsEnabled,
   token,
   theme,
@@ -1639,7 +1642,7 @@ export default function GalleryViewer({
       </div>
 
       {/* ── Download banner — below navigation so controls come first ── */}
-      {downloadEnabled && photos.length > 0 && (dlState === 'idle' || dlState === 'asking-email' || dlState === 'submitting' || dlState === 'error' || dlState === 'sent') && (
+      {downloadEnabled && zipDownloadEnabled && photos.length > 0 && (dlState === 'idle' || dlState === 'asking-email' || dlState === 'submitting' || dlState === 'error' || dlState === 'sent') && (
         <div
           className="mb-5 mx-4 sm:mx-5 rounded-2xl flex items-center justify-between gap-4 px-5 py-4"
           style={{
