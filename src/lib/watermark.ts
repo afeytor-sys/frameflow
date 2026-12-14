@@ -4,7 +4,7 @@
 import sharp from 'sharp'
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { r2, R2_BUCKET, getR2PublicUrl, extractR2Key } from '@/lib/r2'
-import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, type WatermarkPosition } from '@/lib/gallerySales'
+import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, tileWatermarkOrigins, type WatermarkPosition } from '@/lib/gallerySales'
 
 const PREVIEW_EDGE = 2000
 
@@ -28,6 +28,22 @@ async function prepareMark(markPng: Buffer, width: number, opacity: number): Pro
   const resized = await sharp(markPng).ensureAlpha().resize({ width: Math.max(16, Math.round(width)) }).png().toBuffer()
   const alpha = Math.min(1, Math.max(0.05, opacity / 100))
   return sharp(resized).ensureAlpha().linear([1, 1, 1, alpha], [0, 0, 0, 0]).png().toBuffer()
+}
+
+/** Overlays for `mark` at each top-left corner; parts outside the image are cut off (sharp needs them inside). */
+async function placeMarks(mark: Buffer, mw: number, mh: number, w: number, h: number, at: { x: number; y: number }[]): Promise<sharp.OverlayOptions[]> {
+  const out: sharp.OverlayOptions[] = []
+  for (const p of at) {
+    const left = Math.round(p.x), top = Math.round(p.y)
+    const l = Math.max(0, left), t = Math.max(0, top)
+    const r = Math.min(w, left + mw), b = Math.min(h, top + mh)
+    if (r - l < 2 || b - t < 2) continue
+    const input = (l === left && t === top && r - l === mw && b - t === mh)
+      ? mark
+      : await sharp(mark).extract({ left: l - left, top: t - top, width: r - l, height: b - t }).png().toBuffer()
+    out.push({ input, left: l, top: t })
+  }
+  return out
 }
 
 export async function loadWatermark(url: string): Promise<Buffer> {
@@ -59,14 +75,9 @@ export async function burnWatermark(original: Buffer, markPng: Buffer, settings:
   let composite: sharp.OverlayOptions[]
   if (settings.position === 'tile') {
     const mark = await prepareMark(markPng, info.width * Math.min(scale, 0.45), settings.opacity)
-    // Transparent margin around each tile so the repeats don't touch
     const m = await sharp(mark).metadata()
-    const padX = Math.round((m.width ?? 0) * 0.35)
-    const padY = Math.round((m.height ?? 0) * 1.6)
-    const spaced = await sharp(mark)
-      .extend({ top: padY, bottom: padY, left: padX, right: padX, background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .png().toBuffer()
-    composite = [{ input: spaced, tile: true, gravity: 'northwest' }]
+    composite = await placeMarks(mark, m.width ?? 0, m.height ?? 0, info.width, info.height,
+      tileWatermarkOrigins(info.width, info.height, m.width ?? 0, m.height ?? 0))
   } else if (settings.position === 'dense') {
     // Many diagonal copies close together, so no area of the photo is left
     // clean enough to crop or retouch away.
@@ -77,18 +88,9 @@ export async function burnWatermark(original: Buffer, markPng: Buffer, settings:
       .png().toBuffer()
     const rm = await sharp(rotated).metadata()
     const rw = rm.width ?? 0, rh = rm.height ?? 0
-    composite = []
-    for (const c of denseWatermarkCenters(info.width, info.height, mm.width ?? 0, mm.height ?? 0)) {
-      const left = Math.round(c.x - rw / 2), top = Math.round(c.y - rh / 2)
-      // sharp only accepts overlays inside the image: cut the part that fits
-      const l = Math.max(0, left), t = Math.max(0, top)
-      const r = Math.min(info.width, left + rw), b = Math.min(info.height, top + rh)
-      if (r - l < 2 || b - t < 2) continue
-      const input = (l === left && t === top && r - l === rw && b - t === rh)
-        ? rotated
-        : await sharp(rotated).extract({ left: l - left, top: t - top, width: r - l, height: b - t }).png().toBuffer()
-      composite.push({ input, left: l, top: t })
-    }
+    composite = await placeMarks(rotated, rw, rh, info.width, info.height,
+      denseWatermarkCenters(info.width, info.height, mm.width ?? 0, mm.height ?? 0)
+        .map(c => ({ x: c.x - rw / 2, y: c.y - rh / 2 })))
   } else if (settings.position === 'bottom-right') {
     const mark = await prepareMark(markPng, info.width * Math.min(scale, 0.6), settings.opacity)
     const meta = await sharp(mark).metadata()

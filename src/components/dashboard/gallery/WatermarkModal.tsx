@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { X, Loader2, Type, ImageIcon, Upload } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getPhotoUrl } from '@/lib/utils'
-import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, type WatermarkPosition } from '@/lib/gallerySales'
+import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, tileWatermarkOrigins, type WatermarkPosition } from '@/lib/gallerySales'
 
 export type WatermarkState = {
   watermark_url: string | null
@@ -121,7 +121,7 @@ export default function WatermarkModal({
   }
 
   const markStyle: React.CSSProperties = { opacity: opacity / 100 }
-  // Same layout the server burns in; the preview box is 3:2 (1000 x 667 units).
+  // Same layouts the server burns in; the preview box is 3:2 (1000 x 667 units).
   const denseMarkW = 1000 * Math.min(scale, 45) / 100
   const overlay = previewUrl && (
     position === 'dense' ? (
@@ -137,7 +137,14 @@ export default function WatermarkModal({
         ))}
       </div>
     ) : position === 'tile' ? (
-      <div className="absolute inset-0 pointer-events-none" style={{ ...markStyle, backgroundImage: `url(${previewUrl})`, backgroundRepeat: 'repeat', backgroundSize: `${Math.min(scale, 45)}% auto` }} />
+      <div className="absolute inset-0 pointer-events-none overflow-hidden" style={markStyle}>
+        {tileWatermarkOrigins(1000, 667, denseMarkW, denseMarkW / markAspect).map((c, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} src={previewUrl} alt="" className="absolute max-w-none" style={{
+            width: `${denseMarkW / 10}%`, left: `${c.x / 10}%`, top: `${c.y / 6.67}%`,
+          }} />
+        ))}
+      </div>
     ) : position === 'bottom-right' ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={previewUrl} alt="" className="absolute pointer-events-none" style={{ ...markStyle, width: `${Math.min(scale, 60)}%`, right: '3%', bottom: '3%' }} />

@@ -87,6 +87,19 @@ export function formatEuro(cents: number) {
 export const WATERMARK_POSITIONS = ['center', 'tile', 'dense', 'bottom-right'] as const
 export type WatermarkPosition = typeof WATERMARK_POSITIONS[number]
 
+/** Space around each mark in the "tile" pattern, as a share of the mark's width / height. */
+export const TILE_WATERMARK_PAD = { x: 0.12, y: 0.75 }
+
+/** Top-left corners of the marks in the "tile" pattern (straight rows and columns). */
+export function tileWatermarkOrigins(w: number, h: number, markW: number, markH: number): { x: number; y: number }[] {
+  const padX = markW * TILE_WATERMARK_PAD.x, padY = markH * TILE_WATERMARK_PAD.y
+  const stepX = markW + 2 * padX, stepY = markH + 2 * padY
+  if (stepX <= 0 || stepY <= 0) return []
+  const out: { x: number; y: number }[] = []
+  for (let y = padY; y < h; y += stepY) for (let x = padX; x < w; x += stepX) out.push({ x, y })
+  return out
+}
+
 /** Angle of the "dense" watermark pattern, in degrees. */
 export const DENSE_WATERMARK_ANGLE = -30
 
