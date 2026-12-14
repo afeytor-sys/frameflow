@@ -84,8 +84,39 @@ export function formatEuro(cents: number) {
   return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 }
 
-export const WATERMARK_POSITIONS = ['center', 'tile', 'bottom-right'] as const
+export const WATERMARK_POSITIONS = ['center', 'tile', 'dense', 'bottom-right'] as const
 export type WatermarkPosition = typeof WATERMARK_POSITIONS[number]
+
+/** Angle of the "dense" watermark pattern, in degrees. */
+export const DENSE_WATERMARK_ANGLE = -30
+
+/**
+ * Centres of the marks in the "dense" pattern: diagonal rows, every other
+ * row shifted by half a step, little space between copies. Shared by the
+ * server (burns it in) and the dashboard preview so both look the same.
+ * w/h: image size; markW/markH: one mark before rotation (same units).
+ */
+export function denseWatermarkCenters(w: number, h: number, markW: number, markH: number): { x: number; y: number }[] {
+  const stepX = markW * 1.12
+  const stepY = markH * 2.4
+  if (stepX <= 0 || stepY <= 0) return []
+  const rad = DENSE_WATERMARK_ANGLE * Math.PI / 180
+  const cos = Math.cos(rad), sin = Math.sin(rad)
+  const reach = Math.hypot(w, h) / 2 + Math.hypot(markW, markH)
+  const out: { x: number; y: number }[] = []
+  const rows = Math.ceil(reach / stepY), cols = Math.ceil(reach / stepX) + 1
+  for (let j = -rows; j <= rows; j++) {
+    for (let i = -cols; i <= cols; i++) {
+      const u = i * stepX + (j % 2 !== 0 ? stepX / 2 : 0)
+      const v = j * stepY
+      const x = w / 2 + u * cos - v * sin
+      const y = h / 2 + u * sin + v * cos
+      if (x < -markW || x > w + markW || y < -markW || y > h + markW) continue
+      out.push({ x, y })
+    }
+  }
+  return out
+}
 
 /** The URL a visitor may see for a photo row (watermarked copy while locked). */
 export function visibleUrl(p: (SaleFields & { storage_url: string | null }) | null | undefined): string | null {

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { X, Loader2, Type, ImageIcon, Upload } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getPhotoUrl } from '@/lib/utils'
-import type { WatermarkPosition } from '@/lib/gallerySales'
+import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, type WatermarkPosition } from '@/lib/gallerySales'
 
 export type WatermarkState = {
   watermark_url: string | null
@@ -39,6 +39,7 @@ async function renderTextPng(text: string, font: 'serif' | 'sans', color: 'white
 const POSITIONS: { key: WatermarkPosition; label: string }[] = [
   { key: 'center', label: 'Mitte' },
   { key: 'tile', label: 'Gekachelt' },
+  { key: 'dense', label: 'Dicht' },
   { key: 'bottom-right', label: 'Unten rechts' },
 ]
 
@@ -61,6 +62,14 @@ export default function WatermarkModal({
   const [scale, setScale] = useState(initial?.watermark_scale ?? 40)
   const [previewUrl, setPreviewUrl] = useState<string | null>(initial?.watermark_url ?? null)
   const [saving, setSaving] = useState(false)
+  // Width / height of the mark image, for the "dense" preview layout
+  const [markAspect, setMarkAspect] = useState(8)
+  useEffect(() => {
+    if (!previewUrl) return
+    const img = new Image()
+    img.onload = () => { if (img.naturalWidth && img.naturalHeight) setMarkAspect(img.naturalWidth / img.naturalHeight) }
+    img.src = previewUrl
+  }, [previewUrl])
   const fileRef = useRef<HTMLInputElement>(null)
 
   // Live preview of the mark itself
@@ -112,8 +121,22 @@ export default function WatermarkModal({
   }
 
   const markStyle: React.CSSProperties = { opacity: opacity / 100 }
+  // Same layout the server burns in; the preview box is 3:2 (1000 x 667 units).
+  const denseMarkW = 1000 * Math.min(scale, 45) / 100
   const overlay = previewUrl && (
-    position === 'tile' ? (
+    position === 'dense' ? (
+      <div className="absolute inset-0 pointer-events-none overflow-hidden" style={markStyle}>
+        {denseWatermarkCenters(1000, 667, denseMarkW, denseMarkW / markAspect).map((c, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} src={previewUrl} alt="" className="absolute max-w-none" style={{
+            width: `${denseMarkW / 10}%`,
+            left: `${(c.x - denseMarkW / 2) / 10}%`,
+            top: `${(c.y - denseMarkW / markAspect / 2) / 6.67}%`,
+            transform: `rotate(${DENSE_WATERMARK_ANGLE}deg)`,
+          }} />
+        ))}
+      </div>
+    ) : position === 'tile' ? (
       <div className="absolute inset-0 pointer-events-none" style={{ ...markStyle, backgroundImage: `url(${previewUrl})`, backgroundRepeat: 'repeat', backgroundSize: `${Math.min(scale, 45)}% auto` }} />
     ) : position === 'bottom-right' ? (
       // eslint-disable-next-line @next/next/no-img-element
@@ -178,7 +201,7 @@ export default function WatermarkModal({
 
             <div>
               <p className="mb-1.5 font-medium">Position</p>
-              <div className="flex gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {POSITIONS.map(p => (
                   <button key={p.key} onClick={() => setPosition(p.key)} className="flex-1 py-1.5 rounded-lg text-[12px]" style={seg(position === p.key)}>{p.label}</button>
                 ))}

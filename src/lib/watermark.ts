@@ -4,7 +4,7 @@
 import sharp from 'sharp'
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { r2, R2_BUCKET, getR2PublicUrl, extractR2Key } from '@/lib/r2'
-import type { WatermarkPosition } from '@/lib/gallerySales'
+import { DENSE_WATERMARK_ANGLE, denseWatermarkCenters, type WatermarkPosition } from '@/lib/gallerySales'
 
 const PREVIEW_EDGE = 2000
 
@@ -42,6 +42,14 @@ export async function createWatermarkedCopy(
   settings: WatermarkSettings,
 ): Promise<string> {
   const original = await readR2(originalUrl)
+  const out = await burnWatermark(original, markPng, settings)
+  const key = `galleries/${galleryId}/preview/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`
+  await r2.send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: out, ContentType: 'image/jpeg' }))
+  return getR2PublicUrl(key)
+}
+
+/** Shrinks a photo to preview size and burns the watermark in (JPEG out). */
+export async function burnWatermark(original: Buffer, markPng: Buffer, settings: WatermarkSettings): Promise<Buffer> {
   const base = sharp(original, { failOn: 'none' }).rotate().resize({
     width: PREVIEW_EDGE, height: PREVIEW_EDGE, fit: 'inside', withoutEnlargement: true,
   })
@@ -59,6 +67,28 @@ export async function createWatermarkedCopy(
       .extend({ top: padY, bottom: padY, left: padX, right: padX, background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png().toBuffer()
     composite = [{ input: spaced, tile: true, gravity: 'northwest' }]
+  } else if (settings.position === 'dense') {
+    // Many diagonal copies close together, so no area of the photo is left
+    // clean enough to crop or retouch away.
+    const mark = await prepareMark(markPng, info.width * Math.min(scale, 0.45), settings.opacity)
+    const mm = await sharp(mark).metadata()
+    const rotated = await sharp(mark)
+      .rotate(DENSE_WATERMARK_ANGLE, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png().toBuffer()
+    const rm = await sharp(rotated).metadata()
+    const rw = rm.width ?? 0, rh = rm.height ?? 0
+    composite = []
+    for (const c of denseWatermarkCenters(info.width, info.height, mm.width ?? 0, mm.height ?? 0)) {
+      const left = Math.round(c.x - rw / 2), top = Math.round(c.y - rh / 2)
+      // sharp only accepts overlays inside the image: cut the part that fits
+      const l = Math.max(0, left), t = Math.max(0, top)
+      const r = Math.min(info.width, left + rw), b = Math.min(info.height, top + rh)
+      if (r - l < 2 || b - t < 2) continue
+      const input = (l === left && t === top && r - l === rw && b - t === rh)
+        ? rotated
+        : await sharp(rotated).extract({ left: l - left, top: t - top, width: r - l, height: b - t }).png().toBuffer()
+      composite.push({ input, left: l, top: t })
+    }
   } else if (settings.position === 'bottom-right') {
     const mark = await prepareMark(markPng, info.width * Math.min(scale, 0.6), settings.opacity)
     const meta = await sharp(mark).metadata()
@@ -73,8 +103,5 @@ export async function createWatermarkedCopy(
     composite = [{ input: mark, gravity: 'center' }]
   }
 
-  const out = await sharp(baseBuf).composite(composite).jpeg({ quality: 82, mozjpeg: true }).toBuffer()
-  const key = `galleries/${galleryId}/preview/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`
-  await r2.send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: out, ContentType: 'image/jpeg' }))
-  return getR2PublicUrl(key)
+  return sharp(baseBuf).composite(composite).jpeg({ quality: 82, mozjpeg: true }).toBuffer()
 }
