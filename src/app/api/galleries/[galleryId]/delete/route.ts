@@ -10,6 +10,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { deleteGalleryWithStorage } from '@/lib/deleteGallery'
 
 export async function DELETE(
@@ -38,7 +39,10 @@ export async function DELETE(
   }
 
   try {
-    await deleteGalleryWithStorage(galleryId, supabase)
+    // Ownership is checked above. The service client is needed because the
+    // galleries delete policy only matches galleries linked to a project, so
+    // galleries without one could never be deleted with the user's client.
+    await deleteGalleryWithStorage(galleryId, createServiceClient())
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to delete gallery'
     return NextResponse.json({ error: message }, { status: 500 })

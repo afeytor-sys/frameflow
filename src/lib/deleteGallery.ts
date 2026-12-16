@@ -36,15 +36,30 @@ async function fetchAllStorageUrls(supabase: SupabaseClient, galleryId: string):
 }
 
 export async function deleteGalleryWithStorage(galleryId: string, supabase: SupabaseClient): Promise<void> {
+  // Collect the file URLs first: once the gallery row is gone its photos
+  // rows are cascade-deleted too.
+  let urls: string[] = []
   try {
-    const urls = await fetchAllStorageUrls(supabase, galleryId)
-    await deletePhotoStorageFiles(urls, supabase)
+    urls = await fetchAllStorageUrls(supabase, galleryId)
   } catch (err) {
-    // Log but proceed — an orphaned file is better than a gallery the
-    // photographer can no longer get rid of because storage cleanup failed.
-    console.warn('[deleteGalleryWithStorage] Storage cleanup failed:', err)
+    console.warn('[deleteGalleryWithStorage] Could not list storage files:', err)
   }
 
-  const { error: dbError } = await supabase.from('galleries').delete().eq('id', galleryId)
+  // Delete the row before the files and make sure it is really gone. A
+  // delete that RLS filters out returns no error and 0 rows; trusting it
+  // reported success, wiped the files, and left a broken gallery behind.
+  const { data: deleted, error: dbError } = await supabase
+    .from('galleries')
+    .delete()
+    .eq('id', galleryId)
+    .select('id')
   if (dbError) throw dbError
+  if (!deleted || deleted.length === 0) throw new Error('Gallery was not deleted')
+
+  try {
+    await deletePhotoStorageFiles(urls, supabase)
+  } catch (err) {
+    // An orphaned file is better than failing a delete that already happened.
+    console.warn('[deleteGalleryWithStorage] Storage cleanup failed:', err)
+  }
 }
