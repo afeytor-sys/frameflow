@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendDownloadReadyEmail } from '@/lib/downloadEmail'
 import { waitUntil } from '@vercel/functions'
+import { willBeRescued } from '@/lib/zipFallback'
 
 export const maxDuration = 10
 
@@ -15,7 +16,7 @@ export async function GET(
 
   const { data: job } = await supabase
     .from('gallery_download_jobs')
-    .select('id, status, parts, processed_parts, error, expires_at, email, download_token, email_sent_at')
+    .select('id, status, parts, processed_parts, error, created_at, expires_at, email, download_token, email_sent_at')
     .eq('id', jobId)
     .eq('gallery_id', galleryId)
     .single()
@@ -59,10 +60,13 @@ export async function GET(
     }
   }
 
+  // The resume cron rebuilds this job, so the client should keep waiting
+  const rescued = willBeRescued(job)
+
   return Response.json({
-    status: job.status,
+    status: rescued ? 'processing' : job.status,
     parts: job.parts ?? [],
     processedParts: job.processed_parts ?? 0,
-    error: job.error ?? null,
+    error: job.status === 'failed' && !rescued ? job.error ?? null : null,
   })
 }

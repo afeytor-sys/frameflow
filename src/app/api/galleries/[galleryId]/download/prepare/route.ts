@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendDownloadReadyEmail } from '@/lib/downloadEmail'
 import { waitUntil } from '@vercel/functions'
+import { ZIP_FALLBACK, isZipServerDown } from '@/lib/zipFallback'
 
 export const maxDuration = 10
 
@@ -62,7 +63,7 @@ export async function POST(
     .eq('for_sale', true)
   const sellsPhotos = (saleCount ?? 0) > 0
 
-  const cfWorkerUrl = sellsPhotos ? undefined : process.env.CF_WORKER_URL?.trim()
+  let cfWorkerUrl = sellsPhotos ? undefined : process.env.CF_WORKER_URL?.trim()
   const triggerWorker = (jobId: string) => {
     const url = cfWorkerUrl
       ? cfWorkerUrl
@@ -188,12 +189,17 @@ export async function POST(
   }
 
   // ── 4. No usable job → create fresh ──────────────────────────────────────
+  // If the external ZIP server is failing, build on Vercel right away.
+  const useFallback = !!cfWorkerUrl && await isZipServerDown(service)
+  if (useFallback) cfWorkerUrl = undefined
+
   const { data: job, error: insertErr } = await service
     .from('gallery_download_jobs')
     .insert({
       gallery_id: galleryId,
       is_guest: isGuest,
       status: 'pending',
+      error: useFallback ? ZIP_FALLBACK : null,
       expires_at: tokenExpiresAt,
       email,
       download_token: downloadToken,
