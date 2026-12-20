@@ -20,6 +20,7 @@ import { PassThrough } from 'node:stream'
 import { Zip, ZipPassThrough } from 'fflate'
 import { Upload } from '@aws-sdk/lib-storage'
 import { r2, R2_BUCKET } from '@/lib/r2'
+import { attachmentDisposition } from '@/lib/contentDisposition'
 import type { BatchPhoto } from './zipBatcher'
 
 const PART_SIZE = 10 * 1024 * 1024  // 10 MB per multipart part
@@ -43,7 +44,7 @@ export async function streamZipToR2(
       Key: key,
       Body: passThrough,
       ContentType: 'application/zip',
-      ContentDisposition: `attachment; filename="${filename}"`,
+      ContentDisposition: attachmentDisposition(filename),
     },
     partSize: PART_SIZE,
     queueSize: 1,          // one part in flight — halves peak upload-buffer RAM
