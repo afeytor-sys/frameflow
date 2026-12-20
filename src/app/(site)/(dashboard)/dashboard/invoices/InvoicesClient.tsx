@@ -874,7 +874,7 @@ export default function InvoicesClient({ invoices: initial, projects, photograph
             || (statusFilter === 'not_paid' ? inv.status !== 'paid' : inv.status === statusFilter)
           if (!matchStatus) return false
           if (!q) return true
-          const name = getClientName(inv.project).toLowerCase()
+          const name = (inv.client_snapshot?.full_name || getClientName(inv.project)).toLowerCase()
           const num = (inv.invoice_number ?? '').toLowerCase()
           const desc = (inv.description ?? '').toLowerCase()
           return name.includes(q) || num.includes(q) || desc.includes(q)
@@ -924,8 +924,9 @@ export default function InvoicesClient({ invoices: initial, projects, photograph
           {filtered.map((inv) => {
             const cfg = STATUS_CONFIG[inv.status]
             const StatusIcon = cfg.icon
-            const clientName = getClientName(inv.project)
-            const clientEmail = getClientEmail(inv.project)
+            // Invoices without a project (e.g. photo sales) carry the client in the snapshot
+            const clientName = inv.project ? getClientName(inv.project) : (inv.client_snapshot?.full_name || '—')
+            const clientEmail = getClientEmail(inv.project) ?? inv.client_snapshot?.email ?? null
             const isSending = sendingId === inv.id
             return (
               <div key={inv.id} className="glass-card p-4 flex items-center gap-3">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendOrderPaidEmail } from '@/lib/gallerySaleEmails'
+import { createSaleInvoice } from '@/lib/saleInvoice'
 
 // POST /api/galleries/[galleryId]/sale/orders/[orderId]   Body: { action: 'paid' | 'cancel', galleryUrl?: string }
 // The photographer confirms the bank transfer (unlocks the photos and emails
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
   const admin = createServiceClient()
   const { data: order } = await admin
     .from('gallery_orders')
-    .select('id, gallery_id, photographer_id, photo_ids, status, client_name, client_email')
+    .select('id, gallery_id, photographer_id, photo_ids, free_photo_ids, is_bundle, status, client_name, client_email, total_cents, payment_reference')
     .eq('id', orderId)
     .eq('gallery_id', galleryId)
     .maybeSingle()
@@ -43,6 +44,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
   const paidAt = new Date().toISOString()
   await admin.from('gallery_orders').update({ status: 'paid', paid_at: paidAt }).eq('id', order.id)
 
+  // Rechnung for the sale (saved as paid, never sent). A failure here must not
+  // undo the unlock: the photographer can still write the invoice by hand.
+  let invoiceId: string | null = null
+  try {
+    invoiceId = await createSaleInvoice(admin, { ...order, paid_at: paidAt })
+  } catch (err) {
+    console.error('[sale] invoice creation failed', err)
+  }
+
   const [{ data: gallery }, { data: photographer }] = await Promise.all([
     admin.from('galleries').select('title').eq('id', galleryId).single(),
     admin.from('photographers').select('studio_name, full_name, email').eq('id', user.id).single(),
@@ -59,5 +69,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gal
     photoCount: order.photo_ids.length,
   })
 
-  return NextResponse.json({ status: 'paid', paid_at: paidAt, unlocked: order.photo_ids })
+  return NextResponse.json({ status: 'paid', paid_at: paidAt, unlocked: order.photo_ids, invoiceId })
 }

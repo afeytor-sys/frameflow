@@ -116,7 +116,7 @@ export default function GallerySalePanel({
   }
 
   const orderAction = async (order: Order, action: 'paid' | 'cancel') => {
-    if (action === 'paid' && !confirm(`Zahlung von ${formatEuro(order.total_cents)} (${order.payment_reference}) erhalten? Die Fotos werden freigeschaltet und ${order.client_name} bekommt eine E-Mail.`)) return
+    if (action === 'paid' && !confirm(`Zahlung von ${formatEuro(order.total_cents)} (${order.payment_reference}) erhalten? Die Fotos werden freigeschaltet, ${order.client_name} bekommt eine E-Mail und die Rechnung wird erstellt (nicht verschickt).`)) return
     if (action === 'cancel' && !confirm('Bestellung stornieren?')) return
     setBusyOrder(order.id)
     try {
@@ -129,7 +129,7 @@ export default function GallerySalePanel({
       if (!res.ok) throw new Error(json.error || 'Fehler')
       if (action === 'paid') {
         onUnlocked(json.unlocked ?? order.photo_ids)
-        toast.success('Bezahlt – Fotos freigeschaltet')
+        toast.success(json.invoiceId ? 'Bezahlt – Fotos freigeschaltet, Rechnung erstellt' : 'Bezahlt – Fotos freigeschaltet')
       } else {
         toast.success('Bestellung storniert')
       }
